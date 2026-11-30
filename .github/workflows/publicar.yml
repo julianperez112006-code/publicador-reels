@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40   # tope de seguridad; el programa no empieza videos nuevos pasados 12 min
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Publicar lo que ya llegó a su hora
         run: python3 publicar.py
         env:
