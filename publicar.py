@@ -1,7 +1,7 @@
-"""Publicador de Reels: Dropbox (cola) -> Facebook + Instagram, por marca.
+"""Publicador de Reels: Dropbox (cola) -> Facebook + Instagram -> TikTok + YouTube, por marca.
 
-Se ejecuta cada 30 minutos en GitHub Actions. Cada marca (cafe, cartas) usa SOLO
-su Página, su Instagram y su token. Con SIMULACRO=1 solo revisa, no publica ni mueve nada.
+Se ejecuta cada hora en GitHub Actions. Cada marca (cafe, cartas) usa SOLO su Página,
+su Instagram, su token y su cuenta de Buffer. Con SIMULACRO=1 solo revisa, no publica ni mueve nada.
 """
 import os
 import re
@@ -11,8 +11,9 @@ import traceback
 from datetime import datetime
 
 import meta
+import tiktok_youtube
 from comun import MARCAS, ZONA_COLOMBIA, ErrorRed, abrir_issue, limpio, log
-from dropbox_api import Dropbox, ErrorDropbox
+from dropbox_api import PERMISOS_DE_ENLACES, Dropbox, ErrorDropbox
 from meta import ErrorConfig, ErrorMeta, ErrorPublicacion
 
 MAX_INTENTOS = 3        # intentos fallidos "sin publicar nada" antes de mandar a revisar
@@ -79,25 +80,22 @@ def emparejar(archivos):
 
 # ---------------------------------------------------------------- mover / borrar
 def finalizar(db, estado, guardar, clave, ruta_video, datos):
-    """Mueve video + txt a 'publicados' (y los borra) o a 'revisar'. Si algo falla,
-    queda anotado como pendiente y se reintenta en la próxima revisión (nunca se republica)."""
+    """Mueve video + txt a 'publicados' o a 'revisar'. Si algo falla, queda anotado como
+    pendiente y se reintenta en la próxima revisión (nunca se republica).
+    No borra nada: 'publicados' lo vacía la limpieza de las 4 a.m. (Buffer necesita el video).
+    Devuelve la ruta nueva del video (None si ya se había movido antes)."""
     destino = datos["destino"]
-    movidos = []
+    nuevas = {}
     for ruta, nombre in ((ruta_video, datos["video"]), (datos["txt"], datos["txt_nombre"])):
         try:
-            movidos.append(db.mover(ruta, f"/{clave}/{destino}/{nombre}"))
+            nuevas[ruta] = db.mover(ruta, f"/{clave}/{destino}/{nombre}")
         except ErrorDropbox as e:
             if "not_found" not in str(e):  # "no encontrado" = ya se había movido
                 raise
-    if destino == "publicados":
-        for ruta in movidos:
-            try:
-                db.borrar(ruta)
-            except Exception as e:
-                log(f"No pude borrar {ruta} ahora ({e}); la limpieza de las 4 a.m. lo hará.")
     estado["pendientes"].pop(ruta_video, None)
     estado["intentos"].pop(ruta_video, None)
     guardar()
+    return nuevas.get(ruta_video)
 
 
 def dejar_pendiente_y_finalizar(db, estado, guardar, clave, par, destino):
@@ -108,7 +106,7 @@ def dejar_pendiente_y_finalizar(db, estado, guardar, clave, par, destino):
         "txt": txt["path_lower"], "txt_nombre": txt["name"],
     }
     guardar()  # primero se anota; así, si algo falla, NO se vuelve a publicar
-    finalizar(db, estado, guardar, clave, ruta, estado["pendientes"][ruta])
+    return finalizar(db, estado, guardar, clave, ruta, estado["pendientes"][ruta])
 
 
 def avisar_revisar(clave, cfg, nombre, detalle):
@@ -171,7 +169,7 @@ def _texto_resultado(res):
 
 
 # ---------------------------------------------------------------- un video
-def publicar_video(db, estado, guardar, clave, cfg, token, par, copy):
+def publicar_video(db, estado, guardar, clave, cfg, token, par, copy, programada):
     video, txt = par["mp4"], par["txt"]
     ruta = video["path_lower"]
     nombre = video["name"]
@@ -222,13 +220,27 @@ def publicar_video(db, estado, guardar, clave, cfg, token, par, copy):
 
     if fb[0] == "ok" and ig[0] == "ok":
         log(f"[{clave}] {nombre}: publicado en Facebook e Instagram.")
-        dejar_pendiente_y_finalizar(db, estado, guardar, clave, par, "publicados")
+        # Primero se saca de la cola; solo después se toca Buffer.
+        try:
+            ruta_final = dejar_pendiente_y_finalizar(db, estado, guardar, clave, par, "publicados")
+        except Exception as e:
+            tiktok_youtube.avisar_no_enviado(
+                clave, nombre, f"{programada:%Y-%m-%d %H:%M}",
+                f"Dropbox falló al mover el video a 'publicados': {limpio(e)}")
+            raise
+        if ruta_final:
+            tiktok_youtube.enviar(db, estado, guardar, clave, cfg, ruta_final, nombre, copy, programada)
+        else:
+            tiktok_youtube.avisar_no_enviado(
+                clave, nombre, f"{programada:%Y-%m-%d %H:%M}",
+                "El video ya no estaba en la cola al terminar de publicar.")
     elif fb[0] == "seguro" and ig[0] == "seguro":
         _fallo_sin_publicar(f"Facebook: {fb[1]}")
     else:
         log(f"[{clave}] {nombre}: resultado parcial, se manda a revisar.")
         avisar_revisar(clave, cfg, nombre,
-                       f"Facebook: {_texto_resultado(fb)}\nInstagram: {_texto_resultado(ig)}\n\n"
+                       f"Facebook: {_texto_resultado(fb)}\nInstagram: {_texto_resultado(ig)}\n"
+                       "TikTok y YouTube: no se enviaron (solo se envían si Facebook e Instagram salen bien).\n\n"
                        "Entra a la Página y al Instagram para ver qué quedó publicado antes de volver a subirlo.")
         dejar_pendiente_y_finalizar(db, estado, guardar, clave, par, "revisar")
 
@@ -238,6 +250,7 @@ def procesar_marca(db, estado, guardar, clave, cfg, ahora, simulacro):
     token = comprobar_meta(clave, cfg)
     if simulacro:
         log(f"[{clave}] Llaves de Meta: {'OK' if token else 'CON PROBLEMAS (ver arriba)'}")
+        tiktok_youtube.comprobar_simulacro(clave, cfg)
 
     cola = f"/{clave}/cola"
     archivos = db.listar(cola)
@@ -302,7 +315,7 @@ def procesar_marca(db, estado, guardar, clave, cfg, ahora, simulacro):
                 f"{par['mp4']['name']} y los siguientes salen en la próxima hora.")
             break
         try:
-            publicar_video(db, estado, guardar, clave, cfg, token, par, copy)
+            publicar_video(db, estado, guardar, clave, cfg, token, par, copy, programada)
         except ErrorRed as e:
             log(f"[{clave}] Sin conexión durante {par['mp4']['name']}: {e}")
         except Exception:
@@ -316,6 +329,7 @@ def main():
     simulacro = os.environ.get("SIMULACRO", "0") == "1"
     ahora = datetime.now(ZONA_COLOMBIA)
     log(f"Revisión {ahora:%Y-%m-%d %H:%M} hora Colombia{' — SIMULACRO (no se publica ni se mueve nada)' if simulacro else ''}")
+    tiktok_youtube.avisar_renovacion(ahora.date())
     try:
         db = Dropbox()
         estado = db.leer_estado()
@@ -330,6 +344,16 @@ def main():
         if not simulacro:
             db.guardar_estado(estado)
 
+    if simulacro:
+        try:
+            faltan = db.permisos_de_enlaces_faltantes()
+            if faltan:
+                log(f"Permiso de Dropbox para TikTok/YouTube: FALTA {' y '.join(faltan)}. {PERMISOS_DE_ENLACES}")
+            else:
+                log("Permiso de Dropbox para TikTok/YouTube (crear enlaces): OK")
+        except Exception as e:
+            log(f"No pude comprobar el permiso de enlaces de Dropbox: {limpio(e)}")
+
     for clave, cfg in MARCAS.items():
         try:
             procesar_marca(db, estado, guardar, clave, cfg, ahora, simulacro)
@@ -340,6 +364,10 @@ def main():
             abrir_issue(f"Error inesperado en el publicador ({clave})",
                         f"```\n{limpio(traceback.format_exc())[-1500:]}\n```",
                         prefijo_dedup=f"Error inesperado en el publicador ({clave})")
+
+    # Al final, para no retrasar ningún Facebook/Instagram mientras Buffer publica.
+    if not simulacro:
+        tiktok_youtube.confirmar(estado, guardar, INICIO)
 
 
 if __name__ == "__main__":

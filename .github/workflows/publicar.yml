@@ -35,4 +35,6 @@ jobs:
           META_TOKEN_CAFE: ${{ secrets.META_TOKEN_CAFE }}
           META_TOKEN_CARTAS: ${{ secrets.META_TOKEN_CARTAS }}
           META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          BUFFER_KEY_CAFE: ${{ secrets.BUFFER_KEY_CAFE }}
+          BUFFER_KEY_CARTAS: ${{ secrets.BUFFER_KEY_CARTAS }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -5,7 +5,7 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import timedelta, timezone
+from datetime import date, timedelta, timezone
 
 # Colombia no cambia de hora en todo el año: siempre UTC-5.
 ZONA_COLOMBIA = timezone(timedelta(hours=-5), "Colombia")
@@ -19,26 +19,35 @@ MARCAS = {
         "page_id": "542061275657670",
         "ig_id": "17841420506767582",
         "token_env": "META_TOKEN_CAFE",
+        "buffer_env": "BUFFER_KEY_CAFE",
     },
     "cartas": {
         "nombre": "Cartas (Julián Cartas Digitales)",
         "page_id": "1479659885225740",
         "ig_id": "17841411991235928",
         "token_env": "META_TOKEN_CARTAS",
+        "buffer_env": "BUFFER_KEY_CARTAS",
     },
 }
+
+# Llaves de Buffer: su API no informa la fecha, así que se anota aquí. Ver RENOVAR-BUFFER.md.
+BUFFER_VENCE = date(2027, 11, 30)
+BUFFER_AVISAR_DESDE = date(2027, 11, 15)
+# Máximo que se espera la confirmación de Buffer; mientras tanto la limpieza no borra el video.
+RETENCION_BUFFER = 24 * 3600
 
 META_APP_ID = os.environ.get("META_APP_ID") or "1888657825463547"
 
 _NOMBRES_SECRETOS = (
     "META_TOKEN_CAFE", "META_TOKEN_CARTAS", "META_APP_SECRET",
     "DROPBOX_APP_KEY", "DROPBOX_APP_SECRET", "DROPBOX_REFRESH_TOKEN",
+    "BUFFER_KEY_CAFE", "BUFFER_KEY_CARTAS",
     "GITHUB_TOKEN",
 )
 
 
 class ErrorApi(Exception):
-    """Error al hablar con Dropbox, Meta o GitHub."""
+    """Error al hablar con Dropbox, Meta, Buffer o GitHub."""
 
 
 class ErrorRed(ErrorApi):
@@ -46,13 +55,14 @@ class ErrorRed(ErrorApi):
 
 
 def limpio(texto):
-    """Quita secretos y enlaces temporales de cualquier texto antes de imprimirlo."""
+    """Quita secretos y enlaces de Dropbox de cualquier texto antes de imprimirlo."""
     texto = str(texto)
     for nombre in _NOMBRES_SECRETOS:
         valor = os.environ.get(nombre, "")
         if len(valor) >= 6:
             texto = texto.replace(valor, "***")
-    texto = re.sub(r"https://[^\s\"']*dropboxusercontent[^\s\"']*", "[enlace-temporal]", texto)
+    texto = re.sub(r"https://[^\s\"']*dropboxusercontent[^\s\"']*", "[enlace-dropbox]", texto)
+    texto = re.sub(r"https://(?:www\.)?dropbox\.com/(?:scl|s)/[^\s\"']*", "[enlace-dropbox]", texto)
     texto = re.sub(r"(access_token|client_secret|refresh_token)=[^&\s\"']+", r"\1=***", texto)
     return texto
 
@@ -93,6 +103,7 @@ def como_json(cuerpo):
 def abrir_issue(titulo, cuerpo, prefijo_dedup=None):
     """Abre una Issue en GitHub (te llega por correo). No repite si ya hay una abierta
     cuyo título empieza igual."""
+    titulo, cuerpo = limpio(titulo), limpio(cuerpo)
     token = os.environ.get("GITHUB_TOKEN")
     repo = os.environ.get("GITHUB_REPOSITORY")
     if not token or not repo:
