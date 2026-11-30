@@ -1,18 +1,30 @@
 name: Publicar Reels
+run-name: >-
+  ${{ github.event_name == 'schedule' && 'Respaldo (cron de GitHub)'
+  || inputs.simulacro == '1' && 'Simulacro'
+  || inputs.origen == 'externo' && 'Cada hora (cron-job.org)'
+  || 'Manual' }}
 
+# El disparo de cada hora lo hace cron-job.org (ver DISPARADOR.md).
+# El cron de GitHub es solo respaldo: no es puntual y a veces no se ejecuta.
 on:
   schedule:
-    - cron: "7 * * * *"   # una vez por hora, en el minuto 7 (evita el tráfico de :00)
+    - cron: "37 */2 * * *"   # cada 2 horas; así los dos juntos caben en los minutos gratis
   workflow_dispatch:
     inputs:
       simulacro:
         description: "1 = solo revisar (no publica ni mueve nada)"
         default: "0"
+      origen:
+        description: "No cambiar (cron-job.org envía 'externo')"
+        default: "manual"
 
 # Una sola ejecución a la vez (publicador y limpieza comparten turno).
+# queue: max = las que lleguen mientras tanto esperan turno, en vez de cancelarse.
 concurrency:
   group: publicador-dropbox
   cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read

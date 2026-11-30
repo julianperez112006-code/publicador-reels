@@ -1,6 +1,7 @@
 """Dropbox (carpeta de aplicación: las rutas empiezan en /cafe/... y /cartas/...)."""
 import json
 import os
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -10,6 +11,13 @@ from comun import ErrorApi, ErrorRed, como_json, http, limpio
 # Lo ÚNICO que el programa puede borrar. Nunca "cola", nunca "revisar".
 CARPETAS_BORRABLES = ("/cafe/publicados/", "/cartas/publicados/")
 RUTA_ESTADO = "/estado.json"
+CARPETA_CANDADOS = "/candados/"
+
+
+def ruta_candado(clave, video):
+    """Un candado por video. Usa el id de Dropbox, que no cambia al moverlo o renombrarlo."""
+    identificador = re.sub(r"[^A-Za-z0-9_-]", "_", video["id"].partition(":")[2] or video["id"])
+    return f"{CARPETA_CANDADOS}{clave}-{identificador}.json"
 
 
 class ErrorDropbox(ErrorApi):
@@ -134,6 +142,40 @@ class Dropbox:
         if ".." in ruta or not ruta.lower().startswith(CARPETAS_BORRABLES):
             raise ErrorDropbox(f"Borrado bloqueado: {ruta} no está dentro de una carpeta 'publicados'.")
         self._rpc("files/delete_v2", {"path": ruta})
+
+    # --- candados: impiden que dos ejecuciones publiquen el mismo video ---
+    def tomar_candado(self, ruta, contenido):
+        """Crea el archivo SOLO si no existe. Dropbox garantiza que solo una ejecución lo logra."""
+        estado, _, c = http("POST", "https://content.dropboxapi.com/2/files/upload", {
+            **self._cab(),
+            "Dropbox-API-Arg": json.dumps({"path": ruta, "mode": "add", "autorename": False,
+                                           "strict_conflict": True, "mute": True}),
+            "Content-Type": "application/octet-stream",
+        }, raw=json.dumps(contenido).encode("utf-8"))
+        if estado == 200:
+            return True
+        resumen = str(como_json(c).get("error_summary") or estado)
+        if "path/conflict" in resumen:
+            return False
+        raise ErrorDropbox(limpio(f"Dropbox no creó el candado: {resumen}"))
+
+    def soltar_candado(self, ruta):
+        if ".." in ruta or not ruta.startswith(CARPETA_CANDADOS):
+            raise ErrorDropbox(f"Borrado bloqueado: {ruta} no es un candado.")
+        try:
+            self._rpc("files/delete_v2", {"path": ruta})
+        except ErrorDropbox as e:
+            if "not_found" not in str(e):
+                raise
+
+    def sigue_en(self, ruta, id_archivo):
+        """¿El mismo archivo sigue en esa ruta? (consulta fresca, no la lista del inicio)"""
+        try:
+            return self._rpc("files/get_metadata", {"path": ruta}).get("id") == id_archivo
+        except ErrorDropbox as e:
+            if "not_found" in str(e):
+                return False
+            raise
 
     # --- memoria del programa (intentos fallidos, movimientos y envíos de Buffer pendientes) ---
     def leer_estado(self):

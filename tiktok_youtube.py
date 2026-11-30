@@ -72,7 +72,9 @@ def avisar_renovacion(hoy):
         f"Las llaves de Buffer de café y cartas vencen el {vence}. Cuando venzan dejará de publicarse en "
         "TikTok y YouTube (Facebook e Instagram siguen igual).\n\n"
         "Sigue los pasos de RENOVAR-BUFFER.md. Cambia la fecha en comun.py ANTES de cerrar esta Issue; "
-        "si no, el aviso vuelve a abrirse.",
+        "si no, el aviso vuelve a abrirse.\n\n"
+        "Renueva también el token de GitHub que usa cron-job.org: si le pusiste este mismo vencimiento "
+        "y caduca, deja de correr el disparo de cada hora. Pasos en DISPARADOR.md.",
         prefijo_dedup="Aviso: renovar las llaves de Buffer",
     )
 

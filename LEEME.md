@@ -23,9 +23,10 @@ Formatos de fecha que entiende:
 - `FECHA: 05/12/2026 14:30`  (día/mes/año)
 - `FECHA: 05/12/2026 2:30 pm`
 
-**Pon siempre la hora EN PUNTO** (14:00, 15:00, ...). El programa revisa una vez por hora, en el minuto 7,
-así que un video de las 14:00 sale hacia las 14:07 (GitHub puede tardar unos minutos más).
-Si pones una hora con minutos, por ejemplo 14:30, el video sale en la siguiente revisión: a las 15:07.
+**Pon siempre la hora EN PUNTO** (14:00, 15:00, ...). Con el disparador de cron-job.org (`DISPARADOR.md`),
+el programa revisa cada hora en el minuto 2, así que un video de las 14:00 sale pocos minutos después.
+Una hora con minutos, por ejemplo 14:30, sale en la siguiente revisión: normalmente a las 15:02,
+o antes si justo pasa el respaldo de GitHub.
 El copy puede tener hasta 2.200 caracteres (límite de Instagram).
 
 ## Qué texto sale en cada red
@@ -55,6 +56,12 @@ El copy puede tener hasta 2.200 caracteres (límite de Instagram).
   porque Buffer lo descarga desde Dropbox. Si Buffer todavía no confirmó, ese video se
   conserva para una limpieza posterior (espera máxima: 24 horas).
 - Si falta el .mp4 o el .txt, el programa espera.
+
+## Quién lo ejecuta cada hora
+- **cron-job.org** llama a GitHub cada hora y a las 4:00 a.m. Cómo configurarlo y renovarlo: `DISPARADOR.md`.
+- El **cron de GitHub** es solo respaldo (cada 2 horas): puede atrasarse o saltarse ejecuciones.
+- Nunca se publica dos veces aunque coincidan dos ejecuciones: hay una fila de espera y un candado
+  por video. Si una ejecución se corta a mitad, el video va a `revisar` (tras 45 minutos), no se republica.
 
 ## TikTok y YouTube (Buffer)
 - Una cuenta de Buffer (plan Free) por marca, cada una con 1 TikTok y 1 YouTube.
@@ -102,7 +109,8 @@ BUFFER_KEY_CAFE, BUFFER_KEY_CARTAS
 Actions > "Publicar Reels" > Run workflow > simulacro = 1. No publica ni mueve nada. Revisa:
 - las llaves de Meta y la cola;
 - las llaves de Buffer, y lista los canales de cada marca (nombre y tipo);
-- el permiso de Dropbox para crear enlaces.
+- el permiso de Dropbox para crear enlaces;
+- que el candado contra publicar dos veces funcione (crea uno de prueba en Dropbox y lo borra).
 
 El programa no puede saber si pusiste una llave de Buffer en la marca equivocada:
 **comprueba tú que debajo de `[cafe]` salgan canales de café y debajo de `[cartas]` los de cartas.**

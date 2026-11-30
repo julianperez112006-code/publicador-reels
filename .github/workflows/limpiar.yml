@@ -2,12 +2,14 @@ name: Limpiar publicados (respaldo 4 a.m.)
 
 on:
   schedule:
-    - cron: "0 9 * * *"   # 09:00 UTC = 4:00 a.m. Colombia
+    # Respaldo. A las 4:00 la dispara cron-job.org (ver DISPARADOR.md).
+    - cron: "23 9 * * *"   # 09:23 UTC = 4:23 a.m. Colombia
   workflow_dispatch:
 
 concurrency:
   group: publicador-dropbox
   cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read

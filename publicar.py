@@ -3,20 +3,23 @@
 Se ejecuta cada hora en GitHub Actions. Cada marca (cafe, cartas) usa SOLO su Página,
 su Instagram, su token y su cuenta de Buffer. Con SIMULACRO=1 solo revisa, no publica ni mueve nada.
 """
+import json
 import os
 import re
 import sys
 import time
 import traceback
+import uuid
 from datetime import datetime
 
 import meta
 import tiktok_youtube
 from comun import MARCAS, ZONA_COLOMBIA, ErrorRed, abrir_issue, limpio, log
-from dropbox_api import PERMISOS_DE_ENLACES, Dropbox, ErrorDropbox
+from dropbox_api import PERMISOS_DE_ENLACES, Dropbox, ErrorDropbox, ruta_candado
 from meta import ErrorConfig, ErrorMeta, ErrorPublicacion
 
 MAX_INTENTOS = 3        # intentos fallidos "sin publicar nada" antes de mandar a revisar
+MINUTOS_CANDADO = 45    # más que timeout-minutes (40): pasado esto, quien tomó el candado ya no vive
 DIAS_AVISO = 14         # avisar este tiempo antes de que caduque el acceso a datos de Meta
 LIMITE_COPY_IG = 2200   # máximo de caracteres de Instagram
 MINUTOS_PARA_NUEVOS = 12  # pasado este tiempo no se empiezan videos nuevos (el resto sale en la próxima hora)
@@ -95,6 +98,7 @@ def finalizar(db, estado, guardar, clave, ruta_video, datos):
     estado["pendientes"].pop(ruta_video, None)
     estado["intentos"].pop(ruta_video, None)
     guardar()
+    soltar_candado(db, datos.get("candado"))  # el video ya salió de la cola
     return nuevas.get(ruta_video)
 
 
@@ -104,6 +108,7 @@ def dejar_pendiente_y_finalizar(db, estado, guardar, clave, par, destino):
     estado["pendientes"][ruta] = {
         "destino": destino, "video": video["name"],
         "txt": txt["path_lower"], "txt_nombre": txt["name"],
+        "candado": ruta_candado(clave, video),
     }
     guardar()  # primero se anota; así, si algo falla, NO se vuelve a publicar
     return finalizar(db, estado, guardar, clave, ruta, estado["pendientes"][ruta])
@@ -117,6 +122,67 @@ def avisar_revisar(clave, cfg, nombre, detalle):
         f"Esa carpeta no se limpia sola. Cierra esta Issue cuando lo hayas resuelto.",
         prefijo_dedup=f"Revisar video ({clave}): {nombre}",
     )
+
+
+# ---------------------------------------------------------------- candado (no publicar dos veces)
+def soltar_candado(db, candado):
+    """Si no se puede soltar, no pasa nada grave: como mucho el video iría a 'revisar'."""
+    if not candado:
+        return
+    try:
+        db.soltar_candado(candado)
+    except Exception as e:
+        log(f"No pude soltar un candado de Dropbox: {limpio(e)}")
+
+
+def reservar(db, estado, guardar, clave, cfg, par):
+    """True solo si ESTA ejecución puede publicar el video.
+
+    El candado se queda puesto hasta que el video sale de la cola, o hasta que consta que no se
+    publicó nada. Si encontramos uno viejo, una ejecución murió a mitad: no se republica."""
+    video = par["mp4"]
+    ruta, nombre = video["path_lower"], video["name"]
+    candado = ruta_candado(clave, video)
+    if db.tomar_candado(candado, {"video": nombre, "desde": time.time(), "dueno": uuid.uuid4().hex}):
+        if db.sigue_en(ruta, video["id"]):
+            return True
+        soltar_candado(db, candado)
+        log(f"[{clave}] {nombre}: ya no está en la cola (lo movió otra ejecución). No se publica.")
+        return False
+
+    try:
+        desde = float(json.loads(db.descargar(candado).decode("utf-8"))["desde"])
+    except ErrorDropbox as e:
+        if "not_found" not in str(e):
+            raise
+        log(f"[{clave}] {nombre}: otra ejecución acaba de terminar con este video. No se publica ahora.")
+        return False
+    if time.time() - desde < MINUTOS_CANDADO * 60:
+        log(f"[{clave}] {nombre}: otra ejecución lo tiene reservado (o se cortó hace poco). No se publica.")
+        return False
+    if db.sigue_en(ruta, video["id"]):
+        log(f"[{clave}] {nombre}: una ejecución anterior se cortó a mitad, se manda a revisar.")
+        avisar_revisar(clave, cfg, nombre,
+                       "Una ejecución anterior se interrumpió mientras publicaba este video, así que NO SE SABE "
+                       "en qué redes salió. No se republica solo.\n\nMira Facebook, Instagram, TikTok y YouTube. "
+                       "Vuélvelo a subir a la cola solo si no salió en ninguna.")
+        dejar_pendiente_y_finalizar(db, estado, guardar, clave, par, "revisar")
+    else:
+        soltar_candado(db, candado)
+    return False
+
+
+def probar_candado(db):
+    """Para el simulacro: con un candado de prueba, comprueba que Dropbox solo deja crearlo una vez."""
+    ruta = f"/candados/prueba-{uuid.uuid4().hex}.json"
+    contenido = {"prueba": True}  # idéntico las dos veces: es el caso más difícil
+    try:
+        primero = db.tomar_candado(ruta, contenido)
+        segundo = db.tomar_candado(ruta, contenido)
+    finally:
+        db.soltar_candado(ruta)
+    ausente = db.sigue_en("/prueba-que-no-existe.mp4", "id:ninguno")
+    return primero and not segundo and not ausente
 
 
 # ---------------------------------------------------------------- Meta
@@ -170,9 +236,11 @@ def _texto_resultado(res):
 
 # ---------------------------------------------------------------- un video
 def publicar_video(db, estado, guardar, clave, cfg, token, par, copy, programada):
-    video, txt = par["mp4"], par["txt"]
+    video = par["mp4"]
     ruta = video["path_lower"]
     nombre = video["name"]
+    if not reservar(db, estado, guardar, clave, cfg, par):
+        return
     log(f"[{clave}] Publicando {nombre} ...")
 
     def _fallo_sin_publicar(motivo):
@@ -184,6 +252,7 @@ def publicar_video(db, estado, guardar, clave, cfg, token, par, copy, programada
         else:
             estado["intentos"][ruta] = n
             guardar()
+            soltar_candado(db, ruta_candado(clave, video))  # no salió nada: se puede reintentar
             log(f"[{clave}] {nombre}: fallo {n} de {MAX_INTENTOS} (no se publicó nada). Se reintenta luego. {motivo}")
 
     # 1) Instagram prepara y procesa el video (todavía NO publica).
@@ -353,6 +422,11 @@ def main():
                 log("Permiso de Dropbox para TikTok/YouTube (crear enlaces): OK")
         except Exception as e:
             log(f"No pude comprobar el permiso de enlaces de Dropbox: {limpio(e)}")
+        try:
+            log("Candado contra publicar dos veces: "
+                + ("OK" if probar_candado(db) else "PROBLEMA (Dropbox no se comportó como se esperaba)"))
+        except Exception as e:
+            log(f"Candado contra publicar dos veces: PROBLEMA. {limpio(e)}")
 
     for clave, cfg in MARCAS.items():
         try:

@@ -33,6 +33,9 @@ Cierra sesión entre una y otra (o usa una ventana de incógnito) para **no cruz
 8. Cierra la Issue "Aviso: renovar las llaves de Buffer". Hazlo **después** del paso 6;
    si no, se vuelve a abrir. Si la dejas abierta, el próximo año no se abre otra nueva.
 
+## El mismo día
+Renueva también el token de GitHub que usa cron-job.org ("Renovar el token" en `DISPARADOR.md`).
+
 ## Reglas
 - Nunca pegar llaves en el chat ni dentro del proyecto.
 - No hay que anotar IDs de canales: el programa los busca solo (tipo `tiktok` y `youtube`).
