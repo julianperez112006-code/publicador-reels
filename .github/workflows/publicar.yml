@@ -1,0 +1,38 @@
+name: Publicar Reels
+
+on:
+  schedule:
+    - cron: "7 * * * *"   # una vez por hora, en el minuto 7 (evita el tráfico de :00)
+  workflow_dispatch:
+    inputs:
+      simulacro:
+        description: "1 = solo revisar (no publica ni mueve nada)"
+        default: "0"
+
+# Una sola ejecución a la vez (publicador y limpieza comparten turno).
+concurrency:
+  group: publicador-dropbox
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40   # tope de seguridad; el programa no empieza videos nuevos pasados 12 min
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publicar lo que ya llegó a su hora
+        run: python3 publicar.py
+        env:
+          PYTHONUNBUFFERED: "1"
+          SIMULACRO: ${{ github.event.inputs.simulacro || '0' }}
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+          META_TOKEN_CAFE: ${{ secrets.META_TOKEN_CAFE }}
+          META_TOKEN_CARTAS: ${{ secrets.META_TOKEN_CARTAS }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

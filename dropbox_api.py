@@ -1,0 +1,91 @@
+"""Dropbox (carpeta de aplicación: las rutas empiezan en /cafe/... y /cartas/...)."""
+import json
+import os
+
+from comun import ErrorApi, como_json, http, limpio
+
+# Lo ÚNICO que el programa puede borrar. Nunca "cola", nunca "revisar".
+CARPETAS_BORRABLES = ("/cafe/publicados/", "/cartas/publicados/")
+RUTA_ESTADO = "/estado.json"
+
+
+class ErrorDropbox(ErrorApi):
+    pass
+
+
+class Dropbox:
+    def __init__(self):
+        self._token = self._renovar_token()
+
+    def _renovar_token(self):
+        estado, _, c = http("POST", "https://api.dropboxapi.com/oauth2/token", form={
+            "grant_type": "refresh_token",
+            "refresh_token": os.environ["DROPBOX_REFRESH_TOKEN"],
+            "client_id": os.environ["DROPBOX_APP_KEY"],
+            "client_secret": os.environ["DROPBOX_APP_SECRET"],
+        })
+        datos = como_json(c)
+        if estado != 200 or "access_token" not in datos:
+            raise ErrorDropbox(limpio(f"Dropbox no dio acceso (HTTP {estado}): "
+                                      f"{datos.get('error_description') or datos.get('error') or datos}"))
+        return datos["access_token"]
+
+    def _cab(self):
+        return {"Authorization": f"Bearer {self._token}"}
+
+    def _rpc(self, ruta, cuerpo):
+        estado, _, c = http("POST", f"https://api.dropboxapi.com/2/{ruta}", self._cab(), json_body=cuerpo)
+        datos = como_json(c)
+        if estado != 200:
+            raise ErrorDropbox(limpio(f"Dropbox {ruta}: {datos.get('error_summary') or datos}"))
+        return datos
+
+    def listar(self, carpeta):
+        """Solo archivos (no subcarpetas) de la carpeta."""
+        r = self._rpc("files/list_folder", {"path": carpeta})
+        entradas = list(r["entries"])
+        while r.get("has_more"):
+            r = self._rpc("files/list_folder/continue", {"cursor": r["cursor"]})
+            entradas += r["entries"]
+        return [e for e in entradas if e.get(".tag") == "file"]
+
+    def descargar(self, ruta):
+        estado, _, c = http("POST", "https://content.dropboxapi.com/2/files/download",
+                            {**self._cab(), "Dropbox-API-Arg": json.dumps({"path": ruta})})
+        if estado != 200:
+            raise ErrorDropbox(limpio(f"Dropbox descargar {ruta}: {como_json(c).get('error_summary') or estado}"))
+        return c
+
+    def enlace_temporal(self, ruta):
+        return self._rpc("files/get_temporary_link", {"path": ruta})["link"]
+
+    def mover(self, desde, hasta):
+        r = self._rpc("files/move_v2", {"from_path": desde, "to_path": hasta, "autorename": True})
+        return r["metadata"]["path_lower"]
+
+    def borrar(self, ruta):
+        if ".." in ruta or not ruta.lower().startswith(CARPETAS_BORRABLES):
+            raise ErrorDropbox(f"Borrado bloqueado: {ruta} no está dentro de una carpeta 'publicados'.")
+        self._rpc("files/delete_v2", {"path": ruta})
+
+    # --- memoria del programa (intentos fallidos y movimientos pendientes) ---
+    def leer_estado(self):
+        try:
+            datos = json.loads(self.descargar(RUTA_ESTADO).decode("utf-8"))
+        except ErrorDropbox as e:
+            if "not_found" not in str(e):
+                raise
+            datos = {}
+        datos.setdefault("intentos", {})
+        datos.setdefault("pendientes", {})
+        return datos
+
+    def guardar_estado(self, estado):
+        cuerpo = json.dumps(estado, ensure_ascii=True, indent=1).encode("utf-8")
+        resp, _, c = http("POST", "https://content.dropboxapi.com/2/files/upload", {
+            **self._cab(),
+            "Dropbox-API-Arg": json.dumps({"path": RUTA_ESTADO, "mode": "overwrite", "mute": True}),
+            "Content-Type": "application/octet-stream",
+        }, raw=cuerpo)
+        if resp != 200:
+            raise ErrorDropbox(limpio(f"Dropbox no guardó el estado: {como_json(c).get('error_summary') or resp}"))

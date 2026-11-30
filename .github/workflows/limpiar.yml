@@ -1,0 +1,29 @@
+name: Limpiar publicados (respaldo 4 a.m.)
+
+on:
+  schedule:
+    - cron: "0 9 * * *"   # 09:00 UTC = 4:00 a.m. Colombia
+  workflow_dispatch:
+
+concurrency:
+  group: publicador-dropbox
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  limpiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vaciar SOLO las carpetas publicados
+        run: python3 limpiar.py
+        env:
+          PYTHONUNBUFFERED: "1"
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
