@@ -74,9 +74,10 @@ El copy puede tener hasta 2.200 caracteres (límite de Instagram).
   en las revisiones siguientes.
 - La API de Buffer no deja subir el archivo; recibe un enlace. El programa pide a Dropbox un enlace
   temporal de descarga directa (dura 4 horas) y, ANTES de enviarlo, lo prueba como lo hará Buffer:
-  una consulta HEAD y el primer byte, y las dos deben responder `video/mp4`. Si no, no se envía y
-  se abre una Issue por cada red. Facebook e Instagram no dependen de esto. El enlace no se imprime
-  en los logs: quien lo tenga podría ver el video durante esas 4 horas.
+  pedir el primer byte debe responder `video/mp4` (obligatorio; si no, no se envía y se abre una
+  Issue por cada red). También hace una consulta HEAD: si no responde `video/mp4` solo lo anota en
+  el log como ADVERTENCIA y envía igual. Facebook e Instagram no dependen de esto. El enlace no se
+  imprime en los logs: quien lo tenga podría ver el video durante esas 4 horas.
 - El plan Free limita las consultas a la API (por cuenta: 150 cada 15 minutos, 600 al día y
   1.000 por canal cada 30 días). Las revisiones sin nada que publicar ni confirmar no gastan consultas.
 - Renovar las llaves: ver `RENOVAR-BUFFER.md`.

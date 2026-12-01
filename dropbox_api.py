@@ -5,7 +5,7 @@ import re
 import urllib.error
 import urllib.request
 
-from comun import ErrorApi, ErrorRed, como_json, http, limpio
+from comun import ErrorApi, ErrorRed, como_json, http, limpio, log
 
 # Lo ÚNICO que el programa puede borrar. Nunca "cola", nunca "revisar".
 CARPETAS_BORRABLES = ("/cafe/publicados/", "/cartas/publicados/")
@@ -24,8 +24,9 @@ class ErrorDropbox(ErrorApi):
 
 
 def comprobar_descarga(url):
-    """Prueba el enlace SIN ninguna llave, como lo hará Buffer: primero HEAD (qué tipo de archivo es)
-    y después el primer byte. Solo pasa si responde video/mp4 en las dos."""
+    """Prueba el enlace SIN ninguna llave, como lo hará Buffer.
+    OBLIGATORIA: pedir el primer byte (GET) debe responder video/mp4; si no, no se envía.
+    Solo ADVERTENCIA: HEAD (qué tipo de archivo es). Si responde otra cosa se anota en el log y se envía igual."""
     def pedir(metodo, cabeceras):
         peticion = urllib.request.Request(url, method=metodo, headers={"User-Agent": "publicador", **cabeceras})
         try:
@@ -36,11 +37,18 @@ def comprobar_descarga(url):
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             raise ErrorRed(limpio(f"No pude probar el enlace temporal ({metodo}): {e}")) from None
 
-    for metodo, cabeceras in (("HEAD", {}), ("GET", {"Range": "bytes=0-0"})):
-        estado, tipo = pedir(metodo, cabeceras)
+    estado, tipo = pedir("GET", {"Range": "bytes=0-0"})
+    if estado not in (200, 206) or tipo.split(";")[0].strip().lower() != "video/mp4":
+        raise ErrorDropbox(f"El enlace temporal no entrega el video (GET: HTTP {estado}, tipo '{tipo or 'ninguno'}'). "
+                           "No se envía a Buffer.")
+
+    try:
+        estado, tipo = pedir("HEAD", {})
         if estado not in (200, 206) or tipo.split(";")[0].strip().lower() != "video/mp4":
-            raise ErrorDropbox(f"El enlace temporal no responde video/mp4 a {metodo} "
-                               f"(HTTP {estado}, tipo '{tipo or 'ninguno'}'). No se envía a Buffer.")
+            log(f"ADVERTENCIA: el enlace temporal responde a HEAD HTTP {estado}, tipo '{tipo or 'ninguno'}' "
+                "(no video/mp4). Se envía a Buffer igual.")
+    except Exception as e:
+        log(f"ADVERTENCIA: no pude probar HEAD en el enlace temporal ({limpio(e)}). Se envía a Buffer igual.")
 
 
 class Dropbox:
