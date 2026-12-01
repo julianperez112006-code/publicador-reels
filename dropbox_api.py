@@ -3,7 +3,6 @@ import json
 import os
 import re
 import urllib.error
-import urllib.parse
 import urllib.request
 
 from comun import ErrorApi, ErrorRed, como_json, http, limpio
@@ -24,31 +23,24 @@ class ErrorDropbox(ErrorApi):
     pass
 
 
-PERMISOS_DE_ENLACES = "Activa sharing.write y sharing.read en la app de Dropbox y genera un refresh token " \
-                      "nuevo (pasos en LEEME.md)."
-
-
-def enlace_directo(enlace_compartido):
-    """El enlace compartido abre una página web; este entrega el archivo, sin redirección."""
-    p = urllib.parse.urlsplit(enlace_compartido)
-    parametros = [(k, v) for k, v in urllib.parse.parse_qsl(p.query) if k not in ("dl", "raw")]
-    parametros.append(("raw", "1"))
-    return urllib.parse.urlunsplit(
-        ("https", "dl.dropboxusercontent.com", p.path, urllib.parse.urlencode(parametros), ""))
-
-
 def comprobar_descarga(url):
-    """Pide solo el primer byte, sin ninguna llave (como lo hará Buffer)."""
-    peticion = urllib.request.Request(url, headers={"Range": "bytes=0-0", "User-Agent": "publicador"})
-    try:
-        with urllib.request.urlopen(peticion, timeout=60) as r:
-            estado, tipo = r.status, r.headers.get("Content-Type", "")
-    except urllib.error.HTTPError as e:
-        raise ErrorDropbox(f"El enlace compartido respondió HTTP {e.code}.") from None
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise ErrorRed(limpio(f"No pude probar el enlace compartido: {e}")) from None
-    if estado not in (200, 206) or "text/html" in tipo.lower():
-        raise ErrorDropbox(f"El enlace compartido no entrega el video directamente (HTTP {estado}, {tipo}).")
+    """Prueba el enlace SIN ninguna llave, como lo hará Buffer: primero HEAD (qué tipo de archivo es)
+    y después el primer byte. Solo pasa si responde video/mp4 en las dos."""
+    def pedir(metodo, cabeceras):
+        peticion = urllib.request.Request(url, method=metodo, headers={"User-Agent": "publicador", **cabeceras})
+        try:
+            with urllib.request.urlopen(peticion, timeout=60) as r:
+                return r.status, r.headers.get("Content-Type", "")
+        except urllib.error.HTTPError as e:
+            raise ErrorDropbox(f"El enlace temporal respondió HTTP {e.code} a {metodo}.") from None
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            raise ErrorRed(limpio(f"No pude probar el enlace temporal ({metodo}): {e}")) from None
+
+    for metodo, cabeceras in (("HEAD", {}), ("GET", {"Range": "bytes=0-0"})):
+        estado, tipo = pedir(metodo, cabeceras)
+        if estado not in (200, 206) or tipo.split(";")[0].strip().lower() != "video/mp4":
+            raise ErrorDropbox(f"El enlace temporal no responde video/mp4 a {metodo} "
+                               f"(HTTP {estado}, tipo '{tipo or 'ninguno'}'). No se envía a Buffer.")
 
 
 class Dropbox:
@@ -97,42 +89,11 @@ class Dropbox:
     def enlace_temporal(self, ruta):
         return self._rpc("files/get_temporary_link", {"path": ruta})["link"]
 
-    # --- enlace compartido para Buffer (no vence; muere cuando se borra el archivo) ---
-    def _compartir(self, ruta_api, cuerpo):
-        estado, _, c = http("POST", f"https://api.dropboxapi.com/2/sharing/{ruta_api}",
-                            self._cab(), json_body=cuerpo)
-        return estado, como_json(c)
-
+    # --- enlace para Buffer: temporal (dura 4 horas), se prueba antes de enviarlo ---
     def enlace_para_buffer(self, ruta):
-        estado, datos = self._compartir("create_shared_link_with_settings", {"path": ruta})
-        url = datos.get("url") if estado == 200 else None
-        if not url:
-            resumen = str(datos.get("error_summary") or datos)
-            if "missing_scope" in resumen:
-                raise ErrorDropbox(f"A Dropbox le falta permiso para crear enlaces. {PERMISOS_DE_ENLACES}")
-            if "shared_link_already_exists" not in resumen:
-                raise ErrorDropbox(limpio(f"Dropbox no creó el enlace compartido: {resumen}"))
-            estado, datos = self._compartir("list_shared_links", {"path": ruta, "direct_only": True})
-            if estado != 200 or not datos.get("links"):
-                raise ErrorDropbox(limpio(f"Dropbox no entregó el enlace que ya existía: "
-                                          f"{datos.get('error_summary') or datos}"))
-            url = datos["links"][0]["url"]
-        directo = enlace_directo(url)
-        comprobar_descarga(directo)
-        return directo
-
-    def permisos_de_enlaces_faltantes(self):
-        """Para el simulacro. Usa un archivo que no existe, así que no crea ni cambia nada."""
-        faltan = []
-        for permiso, ruta_api in (("sharing.write", "create_shared_link_with_settings"),
-                                  ("sharing.read", "list_shared_links")):
-            estado, datos = self._compartir(ruta_api, {"path": "/prueba-de-permiso-que-no-existe.mp4"})
-            resumen = str(datos.get("error_summary") or datos)
-            if "missing_scope" in resumen:
-                faltan.append(permiso)
-            elif "not_found" not in resumen:
-                raise ErrorDropbox(limpio(f"Respuesta inesperada al probar {permiso} (HTTP {estado}): {resumen}"))
-        return faltan
+        enlace = self.enlace_temporal(ruta)
+        comprobar_descarga(enlace)
+        return enlace
 
     def mover(self, desde, hasta):
         r = self._rpc("files/move_v2", {"from_path": desde, "to_path": hasta, "autorename": True})

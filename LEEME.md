@@ -72,33 +72,14 @@ El copy puede tener hasta 2.200 caracteres (límite de Instagram).
 - Si la Issue dice "NO SE SABE si salió", mira la red antes de volver a subirlo.
 - Buffer acepta el envío y publica después. El programa lo comprueba unos minutos y, si hace falta,
   en las revisiones siguientes.
-- La API de Buffer no deja subir el archivo; recibe un enlace. El programa crea un enlace compartido
-  de Dropbox (no vence, pero deja de funcionar cuando la limpieza borra el video). Cualquiera que
-  tuviera ese enlace podría ver el video; por eso no se imprime en los logs.
+- La API de Buffer no deja subir el archivo; recibe un enlace. El programa pide a Dropbox un enlace
+  temporal de descarga directa (dura 4 horas) y, ANTES de enviarlo, lo prueba como lo hará Buffer:
+  una consulta HEAD y el primer byte, y las dos deben responder `video/mp4`. Si no, no se envía y
+  se abre una Issue por cada red. Facebook e Instagram no dependen de esto. El enlace no se imprime
+  en los logs: quien lo tenga podría ver el video durante esas 4 horas.
 - El plan Free limita las consultas a la API (por cuenta: 150 cada 15 minutos, 600 al día y
   1.000 por canal cada 30 días). Las revisiones sin nada que publicar ni confirmar no gastan consultas.
 - Renovar las llaves: ver `RENOVAR-BUFFER.md`.
-
-## Permiso de Dropbox para TikTok y YouTube (una sola vez)
-Para crear los enlaces, la app de Dropbox necesita `sharing.write` y `sharing.read`.
-El simulacro te dice si ya los tiene. Si dice FALTA:
-
-1. Entra a https://www.dropbox.com/developers/apps > tu app > pestaña **Permissions**.
-2. Marca `sharing.write` y `sharing.read` (no quites los que ya están) y pulsa **Submit**.
-3. El refresh token viejo **no** recibe los permisos nuevos: hay que sacar otro. En PowerShell,
-   en tu computador (te pide los datos; no quedan guardados en el proyecto):
-
-```powershell
-$key = Read-Host "App key"
-$secret = Read-Host "App secret"
-Start-Process "https://www.dropbox.com/oauth2/authorize?client_id=$key&response_type=code&token_access_type=offline"
-$code = Read-Host "Pega el codigo que muestra Dropbox"
-(Invoke-RestMethod -Method Post -Uri "https://api.dropboxapi.com/oauth2/token" -Body @{ code = $code; grant_type = "authorization_code"; client_id = $key; client_secret = $secret }).refresh_token
-```
-
-4. Copia el resultado en el secreto `DROPBOX_REFRESH_TOKEN` de GitHub y en
-   Documentos\secretos-publicador.txt.
-5. Corre el simulacro otra vez.
 
 ## Secretos que debe tener GitHub (Settings > Secrets and variables > Actions)
 DROPBOX_APP_KEY, DROPBOX_APP_SECRET, DROPBOX_REFRESH_TOKEN,

@@ -15,7 +15,7 @@ from datetime import datetime
 import meta
 import tiktok_youtube
 from comun import MARCAS, ZONA_COLOMBIA, ErrorRed, abrir_issue, limpio, log
-from dropbox_api import PERMISOS_DE_ENLACES, Dropbox, ErrorDropbox, ruta_candado
+from dropbox_api import Dropbox, ErrorDropbox, ruta_candado
 from meta import ErrorConfig, ErrorMeta, ErrorPublicacion
 
 MAX_INTENTOS = 3        # intentos fallidos "sin publicar nada" antes de mandar a revisar
@@ -414,14 +414,6 @@ def main():
             db.guardar_estado(estado)
 
     if simulacro:
-        try:
-            faltan = db.permisos_de_enlaces_faltantes()
-            if faltan:
-                log(f"Permiso de Dropbox para TikTok/YouTube: FALTA {' y '.join(faltan)}. {PERMISOS_DE_ENLACES}")
-            else:
-                log("Permiso de Dropbox para TikTok/YouTube (crear enlaces): OK")
-        except Exception as e:
-            log(f"No pude comprobar el permiso de enlaces de Dropbox: {limpio(e)}")
         try:
             log("Candado contra publicar dos veces: "
                 + ("OK" if probar_candado(db) else "PROBLEMA (Dropbox no se comportó como se esperaba)"))
