@@ -35,9 +35,11 @@ En Dropbox, dentro de `Aplicaciones/publicador-reels-julian/`, crea la carpeta `
 GitHub > **Actions** > **Prueba de Buffer (borradores)** > **Run workflow**. Tarda unos minutos.
 Al final del log sale **RESULTADO** y **CONCLUSIÓN**.
 
-Crea 5 borradores: 1 de control con el enlace de Dropbox (café, TikTok) y 4 con el de R2
-(TikTok y YouTube de cada marca). Si algo no quedara como borrador, la prueba lo borra y se detiene.
+Crea 4 borradores (TikTok y YouTube de cada marca) igual que el publicador, comprueba que Buffer lea
+el video de R2 y guarde la marca de **generado con IA**, y borra esos borradores.
+Si algo no quedara como borrador, la prueba lo borra y se detiene.
 
 ## 5. Limpiar
-En publish.buffer.com (cuenta de café y cuenta de cartas) > **Drafts**: borra los que dicen
-`PRUEBA BORRADOR`. **No les des a publicar.** El video copiado a R2 se borra solo con la regla de 3 días.
+La prueba borra sus borradores. Si el log dice `NO PUDE BORRAR`, bórralo en publish.buffer.com >
+**Drafts** (dice `PRUEBA BORRADOR`). **No les des a publicar.** El video copiado a R2 se borra solo
+con la regla de 3 días.

@@ -43,6 +43,8 @@ El copy puede tener hasta 2.200 caracteres (límite de Instagram).
 - Los emojis cuentan doble en Buffer. Un copy muy cerca de 2.200 con emojis puede salir en
   Facebook e Instagram y ser rechazado por TikTok (te llega una Issue).
 - YouTube se publica como público, categoría "People & Blogs" y marcado como **no** creado para niños.
+- TikTok y YouTube salen **siempre** marcados como **generados con IA** (`isAiGenerated` de Buffer),
+  en café y en cartas. No hay que escribir nada en el .txt. Facebook e Instagram no llevan esa marca.
 - Para que salga como Short, el video debe ser vertical y corto; YouTube es quien decide.
 
 ## Qué pasa después

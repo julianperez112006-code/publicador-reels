@@ -141,9 +141,13 @@ def datos_publicacion(servicio, canal_id, copy, url_video, titulo_respaldo):
         "mode": "shareNow",             # YA: no entra en la cola (el plan Free solo deja 10)
         "assets": [{"video": {"url": url_video}}],
     }
+    # TODO lo que va a TikTok y YouTube se declara SIEMPRE como generado con IA (isAiGenerated).
+    if servicio == "tiktok":
+        datos["metadata"] = {"tiktok": {"isAiGenerated": True}}
     if servicio == "youtube":
         datos["text"] = _sin_angulos(copy)
         datos["metadata"] = {"youtube": {
+            "isAiGenerated": True,
             "title": titulo_youtube(copy, titulo_respaldo),
             "categoryId": CATEGORIA_YOUTUBE,
             "privacy": "public",

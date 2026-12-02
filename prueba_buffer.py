@@ -1,13 +1,13 @@
-"""PRUEBA: ¿Buffer acepta y lee un video servido desde R2? Solo crea BORRADORES: no publica nada.
+"""PRUEBA: ¿Buffer lee el video desde R2 y lo marca como generado con IA? Solo crea BORRADORES:
+no publica nada.
 
 Usa un video de la carpeta /prueba de Dropbox (no lo mueve ni lo borra; nunca toca cola,
 publicados, revisar ni la memoria del publicador). Pasos en PRUEBA-R2.md.
 
   1. Copia el video a R2 y comprueba el enlace público.
-  2. Control: un borrador con el enlace temporal de Dropbox (el que ya falló).
-  3. Un borrador con el enlace de R2 en TikTok y YouTube de cada marca.
-  4. Pregunta a Buffer si de verdad leyó cada video.
-Los borradores quedan en Buffer para mirarlos; bórralos allí a mano, sin publicarlos.
+  2. Crea un borrador en TikTok y YouTube de cada marca, igual que el publicador.
+  3. Pregunta a Buffer si leyó cada video y si quedó la marca de IA.
+  4. Borra los borradores que creó.
 """
 import sys
 import time
@@ -36,6 +36,18 @@ _VIDEO = """
 query Video($id: PostId!) {
   post(input: { id: $id }) {
     assets { ... on VideoAsset { video { durationMs width height } } }
+  }
+}"""
+
+
+_MARCA_IA = """
+query MarcaIA($id: PostId!) {
+  post(input: { id: $id }) {
+    metadata {
+      __typename
+      ... on TiktokPostMetadata { isAiGenerated }
+      ... on YoutubePostMetadata { isAiGenerated }
+    }
   }
 }"""
 
@@ -119,6 +131,17 @@ def esperar_videos(borradores):
     return resultados
 
 
+def marca_ia(llave, post_id):
+    """(True si Buffer guardó la marca de IA, detalle)."""
+    try:
+        datos = buffer_api._llamar(llave, _MARCA_IA, {"id": post_id})["post"]["metadata"] or {}
+    except Exception as e:
+        return False, f"no pude consultarla: {limpio(e)}"
+    if datos.get("isAiGenerated") is True:
+        return True, "marcado como generado con IA"
+    return False, f"SIN marca de IA (isAiGenerated = {datos.get('isAiGenerated')})"
+
+
 def video_de_prueba(db):
     try:
         archivos = db.listar(CARPETA)
@@ -157,58 +180,56 @@ def probar():
     log("Enlace público de R2: HEAD y GET responden video/mp4 con el tamaño correcto.")
 
     texto = f"PRUEBA BORRADOR - NO PUBLICAR ({datetime.now(ZONA_COLOMBIA):%d/%m %H:%M})."
-    borradores, rechazados = [], []
+    borradores, rechazados, etiquetas, marcas = [], [], [], {}
+    try:
+        for clave in MARCAS:
+            llave, canales = cuentas[clave]
+            for servicio in REDES:
+                etiqueta = f"{clave}, {REDES[servicio]}"
+                etiquetas.append(etiqueta)
+                post_id = crear_borrador(llave, datos_borrador(servicio, canales[servicio]["id"],
+                                                               f"{texto} {etiqueta}", enlace_r2), etiqueta)
+                if post_id:
+                    borradores.append((etiqueta, llave, post_id))
+                else:
+                    rechazados.append(etiqueta)
 
-    def intentar(etiqueta, clave, servicio, enlace):
-        llave, canales = cuentas[clave]
-        post_id = crear_borrador(llave, datos_borrador(servicio, canales[servicio]["id"],
-                                                       f"{texto} {etiqueta}", enlace), etiqueta)
-        if post_id:
-            borradores.append((etiqueta, llave, post_id))
-        else:
-            rechazados.append(etiqueta)
-
-    control = "CONTROL Dropbox (cafe, TikTok)"
-    intentar(control, "cafe", "tiktok", db.enlace_temporal(video["path_lower"]))
-    de_r2 = []
-    for clave in MARCAS:
-        for servicio in REDES:
-            de_r2.append(f"R2 ({clave}, {REDES[servicio]})")
-            intentar(de_r2[-1], clave, servicio, enlace_r2)
-
-    log("Esperando a que Buffer procese los videos...")
-    resultados = esperar_videos(borradores)
+        log("Esperando a que Buffer procese los videos...")
+        resultados = esperar_videos(borradores)
+        for etiqueta, llave, post_id in borradores:
+            marcas[etiqueta] = marca_ia(llave, post_id)
+    finally:
+        for etiqueta, llave, post_id in borradores:
+            try:
+                borrar(llave, post_id)
+                log(f"{etiqueta}: borrador de prueba borrado.")
+            except Exception as e:
+                log(f"{etiqueta}: NO PUDE BORRAR el borrador ({limpio(e)}). Bórralo en publish.buffer.com, "
+                    "sin publicarlo.")
 
     log("")
     log("================ RESULTADO ================")
-    for etiqueta in [control] + de_r2:
+    nombres = {"leido": "Buffer leyó el video", "fallo": "EL VIDEO FALLÓ",
+               "procesando": "video sin terminar de procesar", "sin_datos": "video sin confirmar"}
+    for etiqueta in etiquetas:
         if etiqueta in rechazados:
             log(f"{etiqueta}: RECHAZADO al crear el borrador.")
         else:
             veredicto, detalle = resultados[etiqueta]
-            nombres = {"leido": "BUFFER LEYÓ EL VIDEO", "fallo": "FALLÓ",
-                       "procesando": "SIN TERMINAR", "sin_datos": "ACEPTADO, SIN CONFIRMAR"}
-            log(f"{etiqueta}: {nombres[veredicto]} ({detalle})")
+            log(f"{etiqueta}: {nombres[veredicto]} ({detalle}); {marcas[etiqueta][1]}.")
 
-    vistos = [("rechazado" if e in rechazados else resultados[e][0]) for e in de_r2]
-    visto_control = "rechazado" if control in rechazados else resultados[control][0]
     log("")
-    if any(v in ("rechazado", "fallo") for v in vistos):
-        log("CONCLUSIÓN: R2 NO pasó la prueba. No cambiar el publicador todavía.")
-        bien = False
-    elif all(v == "leido" for v in vistos):
-        extra = ("Además, el enlace de Dropbox falló, así que la prueba sí distingue entre los dos."
-                 if visto_control in ("rechazado", "fallo") else
-                 "OJO: el enlace de Dropbox no falló en borrador; la prueba confirma que Buffer leyó R2, "
-                 "pero no explica por qué falló Dropbox al publicar.")
-        log(f"CONCLUSIÓN: Buffer leyó el video de R2 en las 4 redes. {extra}")
-        bien = True
+    if rechazados or any(v == "fallo" for v, _ in resultados.values()):
+        log("CONCLUSIÓN: LA PRUEBA FALLÓ: Buffer rechazó el envío o el video.")
+        return False
+    if not all(marcada for marcada, _ in marcas.values()):
+        log("CONCLUSIÓN: LA PRUEBA FALLÓ: no consta la marca de IA en todos los borradores.")
+        return False
+    if all(v == "leido" for v, _ in resultados.values()):
+        log("CONCLUSIÓN: Buffer leyó el video y guardó la marca de IA en las 4 redes.")
     else:
-        log("CONCLUSIÓN: NO CONCLUYENTE. Mira en publish.buffer.com (Drafts) si los borradores de R2 "
-            "muestran y reproducen el video.")
-        bien = True
-    log("Borra en Buffer (café y cartas) los borradores que dicen PRUEBA. NO los publiques.")
-    return bien
+        log("CONCLUSIÓN: la marca de IA quedó en las 4 redes; Buffer no terminó de confirmar algún video.")
+    return True
 
 
 def main():
