@@ -1,0 +1,33 @@
+name: Prueba de Buffer (borradores)
+
+# Solo se ejecuta a mano. No publica nada: crea borradores en Buffer. Ver PRUEBA-R2.md.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: prueba-buffer
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Probar el enlace de R2 con borradores
+        run: python3 prueba_buffer.py
+        env:
+          PYTHONUNBUFFERED: "1"
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+          BUFFER_KEY_CAFE: ${{ secrets.BUFFER_KEY_CAFE }}
+          BUFFER_KEY_CARTAS: ${{ secrets.BUFFER_KEY_CARTAS }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL }}
