@@ -10,8 +10,10 @@ Un id en None significa "se está enviando".
 """
 import os
 import time
+import uuid
 
 import buffer_api
+import r2
 from buffer_api import REDES, ErrorBuffer
 from comun import BUFFER_AVISAR_DESDE, BUFFER_VENCE, MARCAS, RETENCION_BUFFER, abrir_issue, limpio, log
 
@@ -85,6 +87,19 @@ def _quitar_si_vacia(pendientes, ruta):
         pendientes.pop(ruta, None)
 
 
+def _copiar_a_r2(db, entrada, guardar, clave, ruta):
+    """Copia el video de Dropbox a R2 y devuelve el enlace público, ya probado. Buffer no puede
+    leer los enlaces de Dropbox. La limpieza de las 4 a.m. borra la copia."""
+    almacen = r2.R2()
+    contenido = db.descargar(ruta)
+    entrada["r2"] = almacen.nombre_nuevo(clave)
+    guardar()  # anotado antes de subir: la limpieza no la borra mientras Buffer no confirme
+    enlace = almacen.subir(entrada["r2"], contenido)
+    r2.comprobar_publico(enlace, len(contenido))
+    log(f"[{clave}] {entrada['video']}: copiado a R2 y enlace comprobado.")
+    return enlace
+
+
 def enviar(db, estado, guardar, clave, cfg, ruta, video, copy, programada):
     """Publica YA en TikTok y YouTube de esta marca. 'ruta' es el video dentro de /publicados."""
     cuando = f"{programada:%Y-%m-%d %H:%M}"
@@ -97,7 +112,7 @@ def enviar(db, estado, guardar, clave, cfg, ruta, video, copy, programada):
         llave = _llave(cfg)
         if clave not in _canales:
             _canales[clave] = buffer_api.listar_canales(llave)
-        enlace = db.enlace_para_buffer(ruta)
+        enlace = _copiar_a_r2(db, entrada, guardar, clave, ruta)
 
         for servicio in REDES:
             try:
@@ -113,7 +128,7 @@ def enviar(db, estado, guardar, clave, cfg, ruta, video, copy, programada):
                 del entrada["redes"][servicio]
             guardar()
     except Exception as e:
-        # Fallo antes de enviar (llave, canales, enlace de Dropbox) o al guardar la anotación.
+        # Fallo antes de enviar (llave, canales, copia a R2) o al guardar la anotación.
         faltan = [s for s, post in entrada["redes"].items() if post is None]
         _avisar(clave, video, cuando, faltan, _motivo(e, cfg))
         for servicio in faltan:
@@ -200,8 +215,29 @@ def confirmar(estado, guardar, inicio_revision):
 
 
 # ---------------------------------------------------------------- simulacro
+def _probar_r2(clave):
+    """Sube un archivo diminuto de prueba a R2, lo abre por el enlace público, lo busca y lo borra."""
+    try:
+        almacen = r2.R2()
+        objeto = f"pruebas/simulacro-{clave}-{uuid.uuid4().hex}.mp4"
+        contenido = b"prueba"
+        enlace = almacen.subir(objeto, contenido)
+        try:
+            r2.comprobar_publico(enlace, len(contenido))
+            if objeto not in almacen.listar("pruebas/"):
+                raise r2.ErrorR2("El archivo de prueba no aparece en la lista del bucket.")
+        finally:
+            almacen.borrar(objeto)
+        if objeto in almacen.listar("pruebas/"):
+            raise r2.ErrorR2("El archivo de prueba sigue en el bucket después de borrarlo.")
+        log(f"[{clave}] R2: OK (subir, abrir el enlace, listar y borrar).")
+    except Exception as e:
+        log(f"[{clave}] R2: PROBLEMA. {limpio(e)}")
+
+
 def comprobar_simulacro(clave, cfg):
-    """Solo consultas: prueba la llave y muestra los canales. No publica nada."""
+    """No publica nada: prueba R2, la llave de Buffer y muestra los canales."""
+    _probar_r2(clave)
     try:
         canales = buffer_api.listar_canales(_llave(cfg))
     except Exception as e:

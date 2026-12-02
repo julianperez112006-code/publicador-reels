@@ -1,7 +1,7 @@
 """Cloudflare R2 (API compatible con S3), solo con la biblioteca estándar.
 
+Aquí se copia cada video para que Buffer (TikTok y YouTube) lo pueda leer.
 El publicador usa SU PROPIO bucket (R2_BUCKET) con una llave limitada a ese bucket.
-Por ahora solo lo usa la prueba de borradores (prueba_buffer.py).
 """
 import hashlib
 import hmac
@@ -11,11 +11,14 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
 from comun import ErrorApi, ErrorRed, http, limpio
 
 VARIABLES = ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_PUBLIC_URL")
+# Lo ÚNICO que el programa puede borrar del bucket.
+CARPETAS_BORRABLES = ("cafe/", "cartas/", "pruebas/")
 
 
 class ErrorR2(ErrorApi):
@@ -26,16 +29,23 @@ def _hmac(llave, texto):
     return hmac.new(llave, texto.encode("utf-8"), hashlib.sha256).digest()
 
 
+def _consulta(pares):
+    """Parámetros de la dirección, codificados y ordenados como los exige la firma."""
+    return "&".join(sorted(f"{urllib.parse.quote(k, safe='-_.~')}={urllib.parse.quote(v, safe='-_.~')}"
+                           for k, v in pares))
+
+
 def firmar(metodo, url, cabeceras, hash_cuerpo, llave_id, secreto, region, ahora):
     """Firma AWS Signature V4. Devuelve las cabeceras con las que hay que hacer la petición.
-    'url' va sin parámetros y con la ruta ya codificada."""
+    'url' va con la ruta y los parámetros ya codificados."""
     partes = urllib.parse.urlsplit(url)
     fecha_hora = ahora.strftime("%Y%m%dT%H%M%SZ")
     fecha = fecha_hora[:8]
     todas = {k.lower(): str(v).strip() for k, v in cabeceras.items()}
     todas.update({"host": partes.netloc, "x-amz-content-sha256": hash_cuerpo, "x-amz-date": fecha_hora})
     nombres = ";".join(sorted(todas))
-    canonica = "\n".join([metodo, partes.path or "/", "",
+    parametros = _consulta(urllib.parse.parse_qsl(partes.query, keep_blank_values=True))
+    canonica = "\n".join([metodo, partes.path or "/", parametros,
                           "".join(f"{k}:{todas[k]}\n" for k in sorted(todas)), nombres, hash_cuerpo])
     ambito = f"{fecha}/{region}/s3/aws4_request"
     a_firmar = "\n".join(["AWS4-HMAC-SHA256", fecha_hora, ambito,
@@ -87,21 +97,60 @@ class R2:
         """Nombre al azar (nadie puede adivinarlo), sin espacios y terminado en .mp4."""
         return f"{carpeta}/{uuid.uuid4().hex}.mp4"
 
+    def _pedir(self, metodo, url, cabeceras=None, datos=None, timeout=60):
+        firmadas = firmar(metodo, url, cabeceras or {}, hashlib.sha256(datos or b"").hexdigest(),
+                          self._llave_id, self._secreto, "auto", datetime.now(timezone.utc))
+        estado, _, c = http(metodo, url, firmadas, raw=datos, timeout=timeout)
+        return estado, c
+
+    @staticmethod
+    def _error(que, estado, cuerpo):
+        texto = cuerpo.decode("utf-8", errors="replace")
+        codigo = re.search(r"<Code>(.*?)</Code>", texto)
+        mensaje = re.search(r"<Message>(.*?)</Message>", texto)
+        return ErrorR2(limpio(f"R2 {que} (HTTP {estado}, {codigo.group(1) if codigo else 'sin código'}): "
+                              f"{mensaje.group(1) if mensaje else ''}"))
+
+    @staticmethod
+    def _ruta(objeto):
+        return urllib.parse.quote(objeto, safe="/-_.~")
+
     def subir(self, objeto, datos, tipo="video/mp4"):
         """Sube el archivo y devuelve su dirección pública."""
-        ruta = urllib.parse.quote(objeto, safe="/-_.~")
-        url = f"{self._api}/{ruta}"
-        cabeceras = firmar("PUT", url, {"Content-Type": tipo}, hashlib.sha256(datos).hexdigest(),
-                           self._llave_id, self._secreto, "auto", datetime.now(timezone.utc))
-        estado, _, c = http("PUT", url, cabeceras, raw=datos, timeout=300)
+        estado, c = self._pedir("PUT", f"{self._api}/{self._ruta(objeto)}", {"Content-Type": tipo},
+                                datos, timeout=300)
         if estado != 200:
-            texto = c.decode("utf-8", errors="replace")
-            codigo = re.search(r"<Code>(.*?)</Code>", texto)
-            mensaje = re.search(r"<Message>(.*?)</Message>", texto)
-            raise ErrorR2(limpio(f"R2 no aceptó el archivo (HTTP {estado}, "
-                                 f"{codigo.group(1) if codigo else 'sin código'}): "
-                                 f"{mensaje.group(1) if mensaje else ''}"))
-        return f"{self._publica}/{ruta}"
+            raise self._error("no aceptó el archivo", estado, c)
+        return f"{self._publica}/{self._ruta(objeto)}"
+
+    def listar(self, prefijo):
+        """Nombres de todos los archivos del bucket que empiezan por 'prefijo'."""
+        nombres, siguiente = [], None
+        while True:
+            pares = [("list-type", "2"), ("prefix", prefijo)]
+            if siguiente:
+                pares.append(("continuation-token", siguiente))
+            estado, c = self._pedir("GET", f"{self._api}?{_consulta(pares)}")
+            if estado != 200:
+                raise self._error("no dejó ver los archivos", estado, c)
+            try:
+                raiz = ET.fromstring(c)
+            except ET.ParseError:
+                raise ErrorR2("R2 respondió algo que no entiendo al pedir la lista.") from None
+            campos = {}
+            for e in raiz.iter():
+                campos.setdefault(e.tag.rpartition("}")[2], []).append(e.text or "")
+            nombres += campos.get("Key", [])
+            if campos.get("IsTruncated", ["false"])[0] != "true":
+                return nombres
+            siguiente = campos["NextContinuationToken"][0]
+
+    def borrar(self, objeto):
+        if ".." in objeto or not objeto.startswith(CARPETAS_BORRABLES) or not objeto.endswith(".mp4"):
+            raise ErrorR2(f"Borrado bloqueado en R2: {objeto} no es un video del publicador.")
+        estado, c = self._pedir("DELETE", f"{self._api}/{self._ruta(objeto)}")
+        if estado not in (200, 204):
+            raise self._error("no borró el archivo", estado, c)
 
 
 def comprobar_publico(url, tamano):

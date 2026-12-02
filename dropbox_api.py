@@ -2,10 +2,8 @@
 import json
 import os
 import re
-import urllib.error
-import urllib.request
 
-from comun import ErrorApi, ErrorRed, como_json, http, limpio, log
+from comun import ErrorApi, como_json, http, limpio
 
 # Lo ÚNICO que el programa puede borrar. Nunca "cola", nunca "revisar".
 CARPETAS_BORRABLES = ("/cafe/publicados/", "/cartas/publicados/")
@@ -21,34 +19,6 @@ def ruta_candado(clave, video):
 
 class ErrorDropbox(ErrorApi):
     pass
-
-
-def comprobar_descarga(url):
-    """Prueba el enlace SIN ninguna llave, como lo hará Buffer.
-    OBLIGATORIA: pedir el primer byte (GET) debe responder video/mp4; si no, no se envía.
-    Solo ADVERTENCIA: HEAD (qué tipo de archivo es). Si responde otra cosa se anota en el log y se envía igual."""
-    def pedir(metodo, cabeceras):
-        peticion = urllib.request.Request(url, method=metodo, headers={"User-Agent": "publicador", **cabeceras})
-        try:
-            with urllib.request.urlopen(peticion, timeout=60) as r:
-                return r.status, r.headers.get("Content-Type", "")
-        except urllib.error.HTTPError as e:
-            raise ErrorDropbox(f"El enlace temporal respondió HTTP {e.code} a {metodo}.") from None
-        except (urllib.error.URLError, TimeoutError, OSError) as e:
-            raise ErrorRed(limpio(f"No pude probar el enlace temporal ({metodo}): {e}")) from None
-
-    estado, tipo = pedir("GET", {"Range": "bytes=0-0"})
-    if estado not in (200, 206) or tipo.split(";")[0].strip().lower() != "video/mp4":
-        raise ErrorDropbox(f"El enlace temporal no entrega el video (GET: HTTP {estado}, tipo '{tipo or 'ninguno'}'). "
-                           "No se envía a Buffer.")
-
-    try:
-        estado, tipo = pedir("HEAD", {})
-        if estado not in (200, 206) or tipo.split(";")[0].strip().lower() != "video/mp4":
-            log(f"ADVERTENCIA: el enlace temporal responde a HEAD HTTP {estado}, tipo '{tipo or 'ninguno'}' "
-                "(no video/mp4). Se envía a Buffer igual.")
-    except Exception as e:
-        log(f"ADVERTENCIA: no pude probar HEAD en el enlace temporal ({limpio(e)}). Se envía a Buffer igual.")
 
 
 class Dropbox:
@@ -96,12 +66,6 @@ class Dropbox:
 
     def enlace_temporal(self, ruta):
         return self._rpc("files/get_temporary_link", {"path": ruta})["link"]
-
-    # --- enlace para Buffer: temporal (dura 4 horas), se prueba antes de enviarlo ---
-    def enlace_para_buffer(self, ruta):
-        enlace = self.enlace_temporal(ruta)
-        comprobar_descarga(enlace)
-        return enlace
 
     def mover(self, desde, hasta):
         r = self._rpc("files/move_v2", {"from_path": desde, "to_path": hasta, "autorename": True})

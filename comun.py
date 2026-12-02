@@ -42,7 +42,7 @@ _NOMBRES_SECRETOS = (
     "META_TOKEN_CAFE", "META_TOKEN_CARTAS", "META_APP_SECRET",
     "DROPBOX_APP_KEY", "DROPBOX_APP_SECRET", "DROPBOX_REFRESH_TOKEN",
     "BUFFER_KEY_CAFE", "BUFFER_KEY_CARTAS",
-    "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY",
+    "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_PUBLIC_URL",
     "GITHUB_TOKEN",
 )
 
@@ -56,7 +56,7 @@ class ErrorRed(ErrorApi):
 
 
 def limpio(texto):
-    """Quita secretos y enlaces de Dropbox de cualquier texto antes de imprimirlo."""
+    """Quita secretos y enlaces de videos de cualquier texto antes de imprimirlo."""
     texto = str(texto)
     for nombre in _NOMBRES_SECRETOS:
         valor = os.environ.get(nombre, "")
@@ -64,6 +64,7 @@ def limpio(texto):
             texto = texto.replace(valor, "***")
     texto = re.sub(r"https://[^\s\"']*dropboxusercontent[^\s\"']*", "[enlace-dropbox]", texto)
     texto = re.sub(r"https://(?:www\.)?dropbox\.com/(?:scl|s)/[^\s\"']*", "[enlace-dropbox]", texto)
+    texto = re.sub(r"https://[^\s\"']*\.r2\.dev[^\s\"']*", "[enlace-r2]", texto)
     texto = re.sub(r"(access_token|client_secret|refresh_token)=[^&\s\"']+", r"\1=***", texto)
     return texto
 

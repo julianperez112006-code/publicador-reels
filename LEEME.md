@@ -52,9 +52,9 @@ El copy puede tener hasta 2.200 caracteres (límite de Instagram).
   En ese caso **no** se manda a TikTok ni a YouTube.
 - No salió en ninguna: se reintenta en la siguiente revisión; tras 3 fallos pasa a `revisar`.
 - `.txt` mal escrito: pasa a `revisar` con el motivo en la Issue.
-- A las 4:00 a.m. se vacía `publicados` (solo `publicados`). El video ya no se borra al instante
-  porque Buffer lo descarga desde Dropbox. Si Buffer todavía no confirmó, ese video se
-  conserva para una limpieza posterior (espera máxima: 24 horas).
+- A las 4:00 a.m. se vacía `publicados` (en Dropbox solo `publicados`) y se borran las copias de
+  video en R2. Si Buffer todavía no confirmó un video, se conservan los dos para una limpieza
+  posterior (espera máxima: 24 horas).
 - Si falta el .mp4 o el .txt, el programa espera.
 
 ## Quién lo ejecuta cada hora
@@ -72,12 +72,14 @@ El copy puede tener hasta 2.200 caracteres (límite de Instagram).
 - Si la Issue dice "NO SE SABE si salió", mira la red antes de volver a subirlo.
 - Buffer acepta el envío y publica después. El programa lo comprueba unos minutos y, si hace falta,
   en las revisiones siguientes.
-- La API de Buffer no deja subir el archivo; recibe un enlace. El programa pide a Dropbox un enlace
-  temporal de descarga directa (dura 4 horas) y, ANTES de enviarlo, lo prueba como lo hará Buffer:
-  pedir el primer byte debe responder `video/mp4` (obligatorio; si no, no se envía y se abre una
-  Issue por cada red). También hace una consulta HEAD: si no responde `video/mp4` solo lo anota en
-  el log como ADVERTENCIA y envía igual. Facebook e Instagram no dependen de esto. El enlace no se
-  imprime en los logs: quien lo tenga podría ver el video durante esas 4 horas.
+- La API de Buffer no deja subir el archivo; recibe un enlace, y no pudo leer los de Dropbox.
+  Por eso el programa copia el video a un bucket público de Cloudflare R2 (con un nombre al azar),
+  comprueba que el enlace responda `video/mp4` y se lo pasa a Buffer. Si algo de esto falla, no se
+  envía y se abre una Issue. Facebook e Instagram no dependen de R2. El enlace no se
+  imprime en los logs: quien lo tenga puede ver el video hasta que se borre. Como respaldo, el
+  bucket borra todo a los 3 días. Configuración: `PRUEBA-R2.md`.
+- Se usa la dirección gratuita `r2.dev`, que Cloudflare limita. Si aparecen errores HTTP 429,
+  conecta un dominio propio al bucket y cambia el secreto `R2_PUBLIC_URL`.
 - El plan Free limita las consultas a la API (por cuenta: 150 cada 15 minutos, 600 al día y
   1.000 por canal cada 30 días). Las revisiones sin nada que publicar ni confirmar no gastan consultas.
 - Renovar las llaves: ver `RENOVAR-BUFFER.md`.
@@ -85,13 +87,14 @@ El copy puede tener hasta 2.200 caracteres (límite de Instagram).
 ## Secretos que debe tener GitHub (Settings > Secrets and variables > Actions)
 DROPBOX_APP_KEY, DROPBOX_APP_SECRET, DROPBOX_REFRESH_TOKEN,
 META_TOKEN_CAFE, META_TOKEN_CARTAS, META_APP_SECRET,
-BUFFER_KEY_CAFE, BUFFER_KEY_CARTAS
+BUFFER_KEY_CAFE, BUFFER_KEY_CARTAS,
+R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL
 
 ## Probar sin publicar
 Actions > "Publicar Reels" > Run workflow > simulacro = 1. No publica ni mueve nada. Revisa:
 - las llaves de Meta y la cola;
 - las llaves de Buffer, y lista los canales de cada marca (nombre y tipo);
-- el permiso de Dropbox para crear enlaces;
+- R2: sube un archivo diminuto de prueba, abre su enlace, lo lista y lo borra;
 - que el candado contra publicar dos veces funcione (crea uno de prueba en Dropbox y lo borra).
 
 El programa no puede saber si pusiste una llave de Buffer en la marca equivocada:
