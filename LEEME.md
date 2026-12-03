@@ -101,3 +101,11 @@ Actions > "Publicar Reels" > Run workflow > simulacro = 1. No publica ni mueve n
 
 El programa no puede saber si pusiste una llave de Buffer en la marca equivocada:
 **comprueba tú que debajo de `[cafe]` salgan canales de café y debajo de `[cartas]` los de cartas.**
+
+## Métricas diarias
+Todos los días a las 4:41 a.m. (Actions > "Métricas diarias") se leen los Reels de Facebook e
+Instagram de los últimos 21 días de cada marca y se guardan en Dropbox:
+`Aplicaciones/publicador-reels-julian/metricas/cafe.md` y `.../metricas/cartas.md`.
+Solo lee: no toca la cola. Las tareas de Claude de la mañana leen esos archivos para mejorar los videos.
+Vistas, alcance, guardados, compartidos y tiempo visto necesitan los permisos `read_insights` e
+`instagram_manage_insights` en el token de Meta (ver `RENOVAR-META.md`). TikTok y YouTube aún no.

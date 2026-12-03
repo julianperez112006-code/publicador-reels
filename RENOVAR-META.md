@@ -23,9 +23,11 @@ deja de dejar publicar aunque el token siga existiendo.
 ## Pasos para renovar (10 minutos)
 1. Abre developers.facebook.com/tools/explorer
 2. Aplicación de Meta: "Publicador Reels". Usuario o página: "Token de usuario".
-3. Deja marcados los 6 permisos:
+3. Deja marcados los 8 permisos:
    pages_show_list, pages_read_engagement, pages_manage_posts,
-   instagram_basic, instagram_content_publish, business_management
+   instagram_basic, instagram_content_publish, business_management,
+   read_insights, instagram_manage_insights
+   (los dos últimos son para las métricas diarias: vistas, alcance, guardados, compartidos)
 4. "Generar token de acceso". Con el perfil Jü Lian, marca las DOS Páginas y
    las DOS cuentas de Instagram.
 5. Abre el Depurador de tokens, pega ese token y usa "Ampliar token de acceso".

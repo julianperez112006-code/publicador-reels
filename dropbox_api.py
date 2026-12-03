@@ -110,6 +110,19 @@ class Dropbox:
                 return False
             raise
 
+    def guardar_metricas(self, nombre, texto):
+        """Escribe (reemplaza) un archivo SOLO dentro de /metricas/."""
+        ruta = f"/metricas/{nombre}"
+        if ".." in nombre or "/" in nombre:
+            raise ErrorDropbox(f"Nombre de métricas inválido: {nombre}")
+        resp, _, c = http("POST", "https://content.dropboxapi.com/2/files/upload", {
+            **self._cab(),
+            "Dropbox-API-Arg": json.dumps({"path": ruta, "mode": "overwrite", "mute": True}),
+            "Content-Type": "application/octet-stream",
+        }, raw=texto.encode("utf-8"))
+        if resp != 200:
+            raise ErrorDropbox(limpio(f"Dropbox no guardó {ruta}: {como_json(c).get('error_summary') or resp}"))
+
     # --- memoria del programa (intentos fallidos, movimientos y envíos de Buffer pendientes) ---
     def leer_estado(self):
         try:

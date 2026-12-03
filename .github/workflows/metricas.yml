@@ -1,0 +1,31 @@
+name: Métricas diarias
+
+# Solo LEE las métricas de Meta y las guarda en Dropbox (/metricas/cafe.md y /metricas/cartas.md)
+# antes de que corran las tareas de Claude (5:27 y 5:43 a.m.). No toca la cola.
+on:
+  schedule:
+    - cron: "41 9 * * *"   # 09:41 UTC = 4:41 a.m. Colombia
+  workflow_dispatch:
+
+concurrency:
+  group: metricas
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  metricas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Leer métricas y guardarlas en Dropbox
+        run: python3 metricas.py
+        env:
+          PYTHONUNBUFFERED: "1"
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+          META_TOKEN_CAFE: ${{ secrets.META_TOKEN_CAFE }}
+          META_TOKEN_CARTAS: ${{ secrets.META_TOKEN_CARTAS }}
