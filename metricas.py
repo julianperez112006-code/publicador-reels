@@ -18,7 +18,7 @@ from dropbox_api import Dropbox
 
 DIAS = 21  # videos de las últimas 3 semanas
 IG_METRICAS = ["views", "reach", "saved", "shares", "ig_reels_avg_watch_time"]
-FB_METRICAS = ["blue_reels_play_count", "post_impressions_unique", "post_video_avg_time_watched"]
+FB_METRICAS = ["blue_reels_play_count", "post_video_avg_time_watched"]
 
 
 def _fecha(texto):
@@ -45,6 +45,8 @@ def _insights(ruta, token, metricas, faltan):
     """Pide las métricas una por una: si una no está permitida, las otras siguen."""
     salida = {}
     for m in metricas:
+        if any(x.startswith(f"{m}:") for x in faltan):
+            continue  # ya falló en otro video (casi siempre por permiso): no gastar consultas
         try:
             r = meta._llamar("GET", ruta, token, params={"metric": m})
             for dato in r.get("data", []):
@@ -88,7 +90,7 @@ def facebook(cfg, token, desde, faltan):
         media_ms = ins.get("post_video_avg_time_watched")
         filas.append({
             "red": "FB", "cuando": cuando, "titulo": _titulo(v.get("description")),
-            "vistas": ins.get("blue_reels_play_count"), "alcance": ins.get("post_impressions_unique"),
+            "vistas": ins.get("blue_reels_play_count"), "alcance": None,
             "likes": (v.get("likes") or {}).get("summary", {}).get("total_count"),
             "coment": (v.get("comments") or {}).get("summary", {}).get("total_count"),
             "guardados": None, "compartidos": None,
@@ -125,7 +127,7 @@ def armar_texto(nombre, filas, faltan, errores, ahora):
         lineas += [f"- {x}" for x in sorted(faltan)[:12]]
     if errores:
         lineas += ["", "## Errores"] + [f"- {x}" for x in errores]
-    return "\n".join(lineas) + "\n"
+    return "\ufeff" + "\n".join(lineas) + "\n"  # marca UTF-8 para que las tildes se lean bien
 
 
 def main():
