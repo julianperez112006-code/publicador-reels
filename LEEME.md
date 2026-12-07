@@ -102,6 +102,10 @@ Actions > "Publicar Reels" > Run workflow > simulacro = 1. No publica ni mueve n
 El programa no puede saber si pusiste una llave de Buffer en la marca equivocada:
 **comprueba tú que debajo de `[cafe]` salgan canales de café y debajo de `[cartas]` los de cartas.**
 
+## Videos automáticos con voz
+Pon guiones `.json` en `<marca>/guiones/` y el workflow "Crear videos" (6:17 a.m. y 12:17 p.m.)
+arma el video con voz, subtítulos y música y lo deja en la cola. Todo explicado en `GUIONES.md`.
+
 ## Métricas diarias
 Todos los días a las 4:41 a.m. (Actions > "Métricas diarias") se leen los Reels de Facebook e
 Instagram de los últimos 21 días de cada marca y se guardan en Dropbox:
