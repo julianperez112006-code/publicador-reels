@@ -47,7 +47,7 @@ def chatterbox_vc():  # Chatterbox VC (MIT): mismo audio de Gonzalo, con el timb
 def openvoice():  # OpenVoice V2 (MIT): convertidor de timbre
     import torch
     from openvoice.api import ToneColorConverter
-    c = ToneColorConverter("ov/checkpoints_v2/converter/config.json", device="cpu", enable_watermark=False)
+    c = ToneColorConverter("ov/checkpoints_v2/converter/config.json", device="cpu")
     c.load_ckpt("ov/checkpoints_v2/converter/checkpoint.pth")
     src = c.extract_se([f"{OUT}/base.wav"])
     tgt = c.extract_se([f"{OUT}/ref.wav"])
@@ -66,9 +66,7 @@ def chatterbox_tts_ajustado():  # el clon de antes, con ajustes para bajar el ac
     ta.save(f"{OUT}/3-clon-chatterbox-ajustado.wav", torch.cat(partes, 1), m.sr)
 
 
-paso("1-chatterbox-vc", chatterbox_vc)
 paso("2-openvoice", openvoice)
-paso("3-clon-ajustado", chatterbox_tts_ajustado)
 
 for f in os.listdir(OUT):
     if f[0].isdigit() and f.endswith(".wav"):

@@ -19,7 +19,7 @@ jobs:
           pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -q chatterbox-tts edge-tts
           pip install -q --no-deps git+https://github.com/myshell-ai/OpenVoice.git || true
-          pip install -q unidecode eng_to_ipa inflect pypinyin jieba cn2an librosa soundfile || true
+          pip install -q unidecode eng_to_ipa inflect pypinyin jieba cn2an librosa soundfile wavmark || true
           mkdir -p ov && curl -fsSL -o ov/c.zip https://myshell-public-repo-hosting.s3.amazonaws.com/openvoice/checkpoints_v2_0417.zip && (cd ov && unzip -q c.zip) || true
           nproc
       - name: Generar
