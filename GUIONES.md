@@ -43,8 +43,11 @@ zoom y paneo (de cada foto saca una toma abierta y un primer plano).
 - `estilo` (opcional, en el guion): se suma al estilo de la marca.
 - Las descripciones van **en inglés** y **sin textos** dentro de la imagen (los textos los pone el video).
 - Una foto por cada 1,5 a 3 segundos de voz. Máximo 45 fotos por guion.
-- Si Cloudflare falla o se acaba el cupo, el video sale igual con fondo de color y llega una Issue.
-- Secretos en GitHub: `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN`.
+- Si Cloudflare se queda sin cupo, sigue con ModelScope (`MODELSCOPE_TOKEN`), luego Pexels (`PEXELS_API_KEY`)
+  y luego Pixabay (`PIXABAY_API_KEY`): fotos reales buscadas con las palabras antes de la primera coma de la
+  descripción. Las que no tengan llave se saltan. Las fotos no se guardan en ningún lado.
+- Si todo falla, el video sale igual con fondo de color y llega una Issue.
+- Secretos en GitHub: `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN` (+ los de respaldo de arriba).
 
 ## El gancho (lo más importante)
 Los primeros 2 segundos deciden si la gente se queda. La primera escena debe usar una de estas fórmulas:
