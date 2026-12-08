@@ -6,10 +6,10 @@ Los tokens de Página dicen "Caducidad: Nunca", pero Meta también lleva una
 deja de dejar publicar aunque el token siga existiendo.
 
 - Fecha exacta que mostró el Depurador de tokens (igual para cartas y café):
-  1803750484 (formato Unix) = 27 de febrero de 2027, 12:48 p.m. hora de Colombia.
-  Dato tomado el 29 de noviembre de 2026.
-- Renovar a más tardar el 20 de febrero de 2027 (7 días antes).
-- El programa avisará con una Issue desde el 13 de febrero de 2027 (14 días antes).
+  1804478728 (formato Unix) = 7 de marzo de 2027, 11:05 p.m. hora de Colombia.
+  Dato tomado el 7 de diciembre de 2026 (al agregar read_insights e instagram_manage_insights).
+- Renovar a más tardar el 28 de febrero de 2027 (7 días antes).
+- El programa avisará con una Issue desde el 21 de febrero de 2027 (14 días antes).
 - Después de renovar, apuntar aquí la nueva fecha y sumar ~90 días.
 
 ## Cómo te avisa el programa (cuando esté hecho)
