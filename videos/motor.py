@@ -239,7 +239,9 @@ def grupos_subtitulos(palabras, max_palabras=4):
     return grupos
 
 
-def dibujar_subtitulos(d, t, grupos, destacadas, y=1440):
+def dibujar_subtitulos(d, t, grupos, destacadas, y=1440, estilo="pop", acento=AMARILLO):
+    """estilo: pop (crece cada palabra), caja (recuadro de color detrás de la palabra que suena),
+    rebote (la palabra que suena salta y crece), subrayado (barra de color bajo la palabra que suena)."""
     for i, g in enumerate(grupos):
         ini = g[0][0]
         fin = grupos[i + 1][0][0] if i + 1 < len(grupos) else g[-1][1] + 0.4
@@ -259,19 +261,48 @@ def dibujar_subtitulos(d, t, grupos, destacadas, y=1440):
             total = sum(x[1] for x in ln) + espacio * (len(ln) - 1)
             x = W / 2 - total / 2
             for (w, ww) in ln:
-                k = pop(t, w[0] - 0.05, 0.16)
+                if estilo == "pop":
+                    k = pop(t, w[0] - 0.05, 0.16)
+                elif estilo == "caja":
+                    k = 1  # se ve el bloque entero y se resalta la palabra que suena
+                else:
+                    k = 1 if t >= w[0] - 0.05 else 0
                 if k > 0:
                     limpia = w[2].strip(".,¿?¡!:\"'").upper()
                     hablando = w[0] <= t < w[1] + 0.05
-                    color = AMARILLO if (limpia in destacadas or hablando) else BLANCO
-                    texto_borde(d, (x + ww / 2, y + li * 105), w[2], 84 * (0.6 + 0.4 * min(k, 1.0)), color, 10)
+                    cx, cy, tam, color = x + ww / 2, y + li * 105, 84 * (0.6 + 0.4 * min(k, 1.0)), BLANCO
+                    if estilo == "pop":
+                        color = AMARILLO if (limpia in destacadas or hablando) else BLANCO
+                    elif estilo == "caja":
+                        if hablando:
+                            d.rounded_rectangle((x - 14, cy - 56, x + ww + 14, cy + 52), radius=18, fill=acento)
+                            color = NEGRO
+                        elif limpia in destacadas:
+                            color = AMARILLO
+                        texto_borde(d, (cx, cy), w[2], 84, color, 0 if hablando else 10)
+                        x += ww + espacio
+                        continue
+                    elif estilo == "rebote":
+                        if hablando:
+                            sube = math.sin(lim((t - w[0]) / 0.18) * math.pi)
+                            cy -= 26 * sube; tam = 84 * (1 + 0.18 * sube)
+                            color = AMARILLO
+                        elif limpia in destacadas:
+                            color = AMARILLO
+                    elif estilo == "subrayado":
+                        if hablando:
+                            largo = ww * lim((t - w[0]) / 0.15)
+                            d.rounded_rectangle((x, cy + 44, x + largo, cy + 60), radius=8, fill=acento)
+                        color = AMARILLO if limpia in destacadas else BLANCO
+                    texto_borde(d, (cx, cy), w[2], tam, color, 10)
                 x += ww + espacio
         return
 
 
 # ------------------------------------------------------------------ cámara y efectos
-def camara(img, t, golpes, sacudidas):
-    z = 1.0
+def camara(img, t, golpes, sacudidas, respira=0.0):
+    """respira > 0: zoom lento que va y viene para que la imagen nunca se quede quieta."""
+    z = 1.0 + respira * (1 + math.sin(t * 0.9)) / 2
     for tg in golpes:
         if t >= tg:
             z += 0.09 * math.exp(-(t - tg) * 9)
@@ -377,16 +408,34 @@ def efectos(segundos, eventos):
         elif tipo == "tic":
             L = int(0.03 * SR); st = np.arange(L) / SR
             poner(t0, 0.25 * np.exp(-st * 200) * rng.standard_normal(L))
+        elif tipo == "swish":
+            L = int(0.28 * SR); st = np.arange(L) / SR
+            ruido = rng.standard_normal(L)
+            ruido = ruido - np.convolve(ruido, np.ones(6) / 6, mode="same")  # más agudo que el whoosh
+            poner(t0 - 0.12, ruido * np.sin(np.pi * st / 0.28) ** 3 * 0.35)
+        elif tipo == "glitch":
+            L = int(0.25 * SR); st = np.arange(L) / SR
+            s = np.sign(np.sin(2 * np.pi * (180 + 900 * (st * 37 % 1)) * st)) * 0.18
+            s *= (np.floor(st * 60) % 2)
+            poner(t0, s)
+        elif tipo == "brillo":
+            L = int(0.6 * SR); st = np.arange(L) / SR
+            s = sum(np.sin(2 * np.pi * f * st) * np.exp(-((st - d) * 30) ** 2)
+                    for f, d in ((2093, 0.0), (2637, 0.07), (3136, 0.14), (4186, 0.21)))
+            poner(t0, 0.22 * s)
         elif tipo == "error":
             L = int(0.3 * SR); st = np.arange(L) / SR
             poner(t0, 0.35 * np.sin(2 * np.pi * (600 * np.sin(st * 40)) * st) * np.exp(-st * 6))
     return sal
 
 
-def musica(segundos, bpm=112, raiz=50):
-    n = int(segundos * SR); tt = np.arange(n) / SR; sal = np.zeros(n); rng = np.random.default_rng(1)
+PROGRESIONES = ([0, 0, 3, 5, 0, 0, 7, 5], [0, 5, 7, 5, 0, 5, 3, 7], [0, 3, 0, 8, 5, 3, 7, 7], [0, 7, 9, 5, 0, 7, 5, 7])
+
+
+def musica(segundos, bpm=112, raiz=50, prog=0):
+    n = int(segundos * SR); tt = np.arange(n) / SR; sal = np.zeros(n); rng = np.random.default_rng(1 + prog)
     pulso = 60 / bpm
-    prog = [0, 0, 3, 5, 0, 0, 7, 5]
+    prog = PROGRESIONES[prog % len(PROGRESIONES)]
     for k in range(int(segundos / pulso) + 1):
         i = int(k * pulso * SR)
         if i >= n:
@@ -408,8 +457,8 @@ def musica(segundos, bpm=112, raiz=50):
     return sal * np.clip(np.minimum(tt / 0.3, (segundos - tt) / 0.8), 0, 1)
 
 
-def mezclar_audio(ruta_wav, segundos, eventos, voz):
-    m = musica(segundos)
+def mezclar_audio(ruta_wav, segundos, eventos, voz, musica_args=None):
+    m = musica(segundos, **(musica_args or {}))
     m = m / (np.abs(m).max() + 1e-9)
     s = efectos(segundos, eventos)
     s = s / (np.abs(s).max() + 1e-9)

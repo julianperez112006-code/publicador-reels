@@ -111,19 +111,27 @@ def procesar(db, clave, entrada):
 
 
 def prueba(db):
-    """Arma los guiones de videos/ejemplos/ y los deja en /<marca>/pruebas/ (NO se publican)."""
+    """Arma guiones de prueba y los deja en /<marca>/pruebas/ (NO se publican).
+    Por defecto, todos los de videos/ejemplos/. Con PRUEBA_GUIONES (separados por coma) se eligen:
+    un nombre de videos/ejemplos/ o una ruta de Dropbox como /cafe/guiones/hechos/x.json."""
     carpeta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "videos", "ejemplos")
-    for archivo in sorted(os.listdir(carpeta)):
-        if not archivo.endswith(".json"):
-            continue
-        clave = "cafe" if archivo.startswith("cafe") else "cartas"
-        guion = json.load(open(os.path.join(carpeta, archivo), encoding="utf-8"))
+    elegidos = [x.strip() for x in os.environ.get("PRUEBA_GUIONES", "").split(",") if x.strip()]
+    if not elegidos:
+        elegidos = sorted(a for a in os.listdir(carpeta) if a.endswith(".json"))
+    for archivo in elegidos:
+        nombre = archivo.rsplit("/", 1)[-1]
+        if "/" in archivo:
+            clave = archivo.strip("/").split("/")[0]
+            guion = json.loads(db.descargar(archivo.lower()).decode("utf-8-sig"))
+        else:
+            clave = "cafe" if nombre.startswith("cafe") else "cartas"
+            guion = json.load(open(os.path.join(carpeta, nombre), encoding="utf-8"))
         with tempfile.TemporaryDirectory(prefix="video-") as tmp:
             salida = os.path.join(tmp, "final.mp4")
             log(f"[prueba] Armando {archivo} ...")
             info = armar_video(guion, clave, salida, tmp)
             with open(salida, "rb") as f:
-                final = db.subir_a_cola(clave, nombre_seguro(archivo) + ".mp4", f.read(), carpeta="pruebas")
+                final = db.subir_a_cola(clave, nombre_seguro(nombre) + ".mp4", f.read(), carpeta="pruebas")
         log(f"[prueba] {archivo} -> /{clave}/pruebas/{final} ({info['segundos']} s, "
             f"{'CON voz' if info['con_voz'] else 'SIN voz'}, fotos {info['fotos']}/{info['fotos_pedidas']})")
 

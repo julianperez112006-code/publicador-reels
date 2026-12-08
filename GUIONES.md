@@ -43,6 +43,9 @@ zoom y paneo (de cada foto saca una toma abierta y un primer plano).
 - `estilo` (opcional, en el guion): se suma al estilo de la marca.
 - Las descripciones van **en inglés** y **sin textos** dentro de la imagen (los textos los pone el video).
 - Una foto por cada 1,5 a 3 segundos de voz. Máximo 45 fotos por guion.
+- **Muchas imágenes (sobre todo en Café):** casi todas las escenas deben ser `escena` con 2 o 3 fotos, como en
+  Cartas. Las plantillas (`burbuja`, `lista`, `texto`, `chulos`…) también aceptan `fotos` y las ponen de fondo.
+  Si una escena no trae fotos, el sistema le pone de fondo la foto de la escena vecina, desenfocada.
 - Si Cloudflare falla o se acaba el cupo, el video sale igual con fondo de color y llega una Issue.
 - Secretos en GitHub: `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN`.
 
@@ -55,12 +58,12 @@ Los primeros 2 segundos deciden si la gente se queda. La primera escena debe usa
 - **Pregunta incómoda:** "¿Cuánto le dejó la cosecha... de verdad?"
 - **Contraste:** "Mismo restaurante, mismo menú. Uno vende el doble. La diferencia: esto."
 Reglas: abrir con la tensión (nunca con "hola" ni con el nombre de la marca), dejar algo sin resolver para
-que esperen el final, y que la primera foto muestre el problema (cara de rabia, mesa vacía, reloj).
+que esperen el final, y que la primera foto muestre el problema (cara de rabia, mesa vacía).
 
 ## Plantillas (`tipo`)
 | tipo | Para qué | Campos |
 |---|---|---|
-| `escena` | Historias con fotos de fondo | `fotos`, `arriba`, `centro`, `marcador` {`texto`, `desde`, `hasta`} |
+| `escena` | Historias con fotos de fondo | `fotos`, `arriba`, `centro`, `etiqueta`, `estilo_etiqueta`, `marcador` {`texto`, `desde`, `hasta`} |
 | `gancho` | Abrir con algo grande | `arriba`, `grande`, `abajo` |
 | `numero` | "3 errores…" | `numero`, `palabra`, `abajo` |
 | `burbuja` | Lo que dice alguien | `quien`, `texto`, `nota` |
@@ -72,7 +75,40 @@ que esperen el final, y que la primera foto muestre el problema (cara de rabia, 
 | `texto` | Frases sueltas grandes | `lineas` (una con `*` al inicio sale en color) |
 | `cta` | Cierre | `grande`, `medio`, `boton`, `abajo`, `marca`, `qr` (true/false) |
 
-Valores que empiezan con `-` salen en rojo y con `+` en verde. Ejemplos completos: `videos/ejemplos/`.
+Valores que empiezan con `-` salen en rojo y con `+` en verde. Ejemplos completos: `videos/ejemplos/`
+(son solo para ver el formato: **no copie su estructura ni sus stickers**; cada guion debe armarse según su historia).
+
+### Etiquetas y cronómetro (solo si tienen que ver con la historia)
+- `etiqueta` (en `escena`): una palabra clave como sticker arriba, por ejemplo `"PARTE 2"`, `"40 CARTAS"`, `"3D"`.
+  Sale con uno de 4 estilos (`sello`, `cinta`, `globo`, `neon`) que cambia según el texto; se puede forzar con
+  `estilo_etiqueta`. Úsela solo cuando aporte algo; la mayoría de escenas van sin etiqueta.
+- `marcador` = **cronómetro**. Solo para historias de **esperar o de tiempo** ("llevo media hora", "30 minutos"),
+  con tiempos `"mm:ss"`: `{"texto": "ESPERANDO", "desde": "00:00", "hasta": "30:05"}`. Si el marcador no habla de
+  tiempo, el sistema no muestra el reloj y lo pone como etiqueta.
+
+## Animaciones y efectos (cambian solos en cada video)
+El sistema elige para cada escena el movimiento de cámara, la transición, cómo entran los textos, el color de
+las fotos, las partículas y el fondo, según el **ánimo** de la escena, y no repite el mismo efecto dos escenas
+seguidas. Los subtítulos y la música también cambian de un video a otro. El ánimo se adivina por la voz y el tipo
+de escena, pero conviene ponerlo:
+- `animo` (opcional, en cada escena): `tension` (problema, espera, rabia), `triste` (se fue, solo, perdió),
+  `alegre` (celebra, sonríe), `solucion` (la app, la carta digital, el QR), `comico` (situación chistosa),
+  `dato` (cifras, cuentas), `calma`.
+
+| Ánimo | Se ve así |
+|---|---|
+| `tension` | acercamientos rápidos, cámara en mano, transición glitch o barrido, color frío, textos que se estiran o tiemblan |
+| `triste` | la cámara se aleja, fundido a negro, color gris, lluvia suave, textos tipo máquina de escribir |
+| `alegre` | cámara que sube o gira, transición en círculo, color cálido, confeti o brillos, textos que caen |
+| `solucion` | acercamiento, transición en círculo o zoom, imagen brillante, brillos, textos que entran deslizando |
+| `comico` | empujones de cámara, giros, barridos, colores vivos, textos que caen o tiemblan |
+| `dato` | paneos, cortina de color, textos que se escriben letra por letra |
+
+Para forzar algo en una escena (casi nunca hace falta): `movimiento` (`acercar`, `alejar`, `paneo_izq`,
+`paneo_der`, `subir`, `bajar`, `empuje`, `mano`, `diagonal`, `giro`), `transicion` (`destello`, `barrido`,
+`barrido_vertical`, `zoom`, `glitch`, `negro`, `cortina`, `circulo`, `deslizar`, `desenfoque`), `texto_entra`
+(`pop`, `caer`, `deslizar`, `maquina`, `estirar`, `sacudir`), `particulas` (`nada`, `polvo`, `chispas`,
+`confeti`, `bokeh`, `lluvia`). En el guion: `subtitulos` (`pop`, `caja`, `rebote`, `subrayado`).
 
 ## Para la tarea de Claude de la mañana
 Cada mañana: lee `metricas/<marca>.md`, `metricas/creados-<marca>.md` y `metricas/competencia-<marca>.md`

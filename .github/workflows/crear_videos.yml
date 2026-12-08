@@ -12,6 +12,10 @@ on:
         description: "Prueba: arma los ejemplos y los deja en /<marca>/pruebas (no se publican)"
         type: boolean
         default: false
+      guiones:
+        description: "Prueba: cuáles guiones (coma). Nombres de videos/ejemplos o rutas de Dropbox. Vacío = todos los ejemplos"
+        type: string
+        default: ""
 
 concurrency:
   group: crear-videos
@@ -49,6 +53,7 @@ jobs:
         env:
           PYTHONUNBUFFERED: "1"
           MODO_PRUEBA: ${{ inputs.prueba }}
+          PRUEBA_GUIONES: ${{ inputs.guiones }}
           DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
           DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}

@@ -5,8 +5,9 @@ import subprocess
 import tempfile
 
 import numpy as np
-from PIL import ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
+import efectos
 import imagenes
 import motor
 from motor import FPS, H, SR, TEMAS, W, hexc
@@ -40,6 +41,11 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
     velocidad = guion.get("velocidad", "+8%")
     destacadas = {p.upper() for p in guion.get("destacar", [])}
     tmp = carpeta_tmp or tempfile.mkdtemp(prefix="video-")
+    # Efectos de cada escena según su ánimo (cambian de un video a otro; ver efectos.py)
+    efectos.limpiar_caches(); _cache_borrosa.clear()
+    plan_video, planes = efectos.planear(guion)
+    guion = {**guion, "escenas": [{**e, "_animo": p["animo"]} for e, p in zip(guion["escenas"], planes)]}
+    print(f"  efectos: subtítulos {plan_video['subtitulos']} | {efectos.resumen(planes)}", flush=True)
 
     # 0) Fotos de fondo con IA (todas de una vez, en paralelo)
     pedidas = [(i, p) for i, e in enumerate(guion["escenas"]) for p in (e["fotos"] if isinstance(e.get("fotos"), list) else [])][:MAXIMO_FOTOS_GUION]
@@ -87,36 +93,78 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
     if total > DURACION_MAXIMA:
         raise ErrorGuion(f"El video dura {total:.0f} s; el máximo es {DURACION_MAXIMA} s. Acorta la voz.")
 
+    # 1b) Escenas sin foto dentro de un video con fotos: llevan de fondo una foto vecina desenfocada
+    #     (así ninguna escena queda en un fondo plano). Corte "fundido": sin zoom de golpe en cada cambio.
+    con_fotos = [i for i, s in enumerate(escenas) if s["fotos"]]
+    for i, s in enumerate(escenas):
+        if not s["fotos"] and con_fotos:
+            j = min(con_fotos, key=lambda c: (abs(c - i), c > i))
+            s["fotos"] = [_desenfocada(escenas[j]["fotos"][-1 if j < i else 0])]
+            s["cortes"] = 1
+            s["prestada"] = True
+        if planes[i]["corte"] == "fundido" and s["cortes"] > 1:
+            cortes_t = [k * s["dur"] / s["cortes"] for k in range(1, s["cortes"])]
+            s["golpes"] = [g for g in s["golpes"] if not any(abs(g - c) < 1e-6 for c in cortes_t)]
+
     # 2) Momentos globales de efectos
-    eventos, golpes, sacudidas, destellos = [], [], [], []
+    eventos, golpes, sacudidas = [], [], []
     for i, s in enumerate(escenas):
         o = s["inicio"]
         if i > 0:
-            destellos.append(o); eventos.append((o, "whoosh"))
+            sonido = efectos.SONIDO_TRANS.get(planes[i]["trans"])
+            if sonido:
+                eventos.append((o, sonido))
         eventos += [(o + t, k) for t, k in s["ev"]]
         golpes += [o + t for t in s["golpes"]]
         sacudidas += [o + t for t in s["sacudidas"]]
     grupos = motor.grupos_subtitulos(palabras)
-    fondo = motor.degradado(hexc(tema["fondo"][0]), hexc(tema["fondo"][1]))
+    c1, c2 = hexc(tema["fondo"][0]), hexc(tema["fondo"][1])
     color_barra = hexc(tema["acento"])
+
+    def toma(s, p, k, tl, largo, idx):
+        """Una toma de foto: cada corte cambia de foto, de encuadre y de movimiento."""
+        n = len(s["fotos"])
+        foto = efectos.colorear(s["fotos"][k % n], p["grado"])
+        x = (tl - k * largo) / largo
+        if s.get("prestada"):
+            img = efectos.mover_foto(foto, x * 0.6, "mano" if p["animo"] in ("tension", "comico") else "acercar")
+        else:
+            movs = efectos.POR_ANIMO[p["animo"]]["mov"]
+            mov = p["mov"] if k == 0 else movs[(movs.index(p["mov"]) + k if p["mov"] in movs else k) % len(movs)]
+            img = efectos.mover_foto(foto, x, mov, p["sentido"] * (1 if k % 2 == 0 else -1), cerca=(k // n) % 2 == 1)
+        img.paste((0, 0, 0), (0, 0, motor.W, motor.H), motor._mascara_oscura())
+        return efectos.vineta(img, p["vineta"] * 0.6)
+
+    def pintar(idx, t):
+        s, p = escenas[idx], planes[idx]
+        tl = t - s["inicio"]
+        efectos.ESTADO.update(texto=p["texto"], t=tl, fase=idx)
+        if s["fotos"]:
+            largo = s["dur"] / s["cortes"]
+            k = max(0, min(s["cortes"] - 1, int(tl / largo)))
+            img = toma(s, p, k, tl, largo, idx)
+            dentro = tl - k * largo
+            if p["corte"] == "fundido" and k > 0 and dentro < 0.25:
+                img = Image.blend(toma(s, p, k - 1, tl, largo, idx), img, dentro / 0.25)
+        else:
+            img = efectos.fondo_animado(p["fondo"], c1, c2, color_barra, t, p["semilla"])
+        d = ImageDraw.Draw(img)
+        efectos.particulas(d, t, p["part"], color_barra, p["semilla"])
+        s["dibujar"](img, d, tl)
+        return img
 
     def fotograma(t):
         idx = max(i for i, s in enumerate(escenas) if s["inicio"] <= t + 1e-6)
-        s = escenas[idx]
-        tl = t - s["inicio"]
-        if s["fotos"]:
-            largo = s["dur"] / s["cortes"]
-            k = min(s["cortes"] - 1, int(tl / largo))
-            n = len(s["fotos"])
-            variante = "abierta" if (k // n) % 2 == 0 else "cerca"
-            img = motor.fondo_foto(s["fotos"][k % n], (tl - k * largo) / largo, variante, 1 if (k + idx) % 2 else -1)
-        else:
-            img = fondo.copy()
+        img = pintar(idx, t)
+        if idx > 0:
+            p = planes[idx]
+            dt = efectos.DURACION_TRANS.get(p["trans"], 0.3)
+            tl = t - escenas[idx]["inicio"]
+            if tl < dt:
+                img = efectos.transicion(p["trans"], pintar(idx - 1, t), img, tl / dt, color_barra, p["sentido"])
         d = ImageDraw.Draw(img)
-        s["dibujar"](img, d, t - s["inicio"])
-        motor.dibujar_subtitulos(d, t, grupos, destacadas)
-        img = motor.camara(img, t, golpes, sacudidas)
-        img = motor.destello(img, t, destellos)
+        motor.dibujar_subtitulos(d, t, grupos, destacadas, estilo=plan_video["subtitulos"], acento=color_barra)
+        img = motor.camara(img, t, golpes, sacudidas, respira=0.03)
         ImageDraw.Draw(img).rectangle((0, 0, W * t / total, 12), fill=color_barra)
         return img
 
@@ -153,14 +201,27 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
                 voz[i:i + len(m)] += m[:len(voz) - i]
         voz = voz[:int(total * SR)]
     wav = os.path.join(tmp, "audio.wav")
-    motor.mezclar_audio(wav, total, eventos, voz)
+    motor.mezclar_audio(wav, total, eventos, voz, plan_video["musica"])
 
     temporal = salida[:-4] + ".tmp.mp4"
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", solo_imagen, "-i", wav, "-map", "0:v", "-map", "1:a",
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", temporal],
                    check=True)
     os.replace(temporal, salida)
-    return {"segundos": round(total, 1), "con_voz": con_voz, "fotos": total_fotos, "fotos_pedidas": len(pedidas)}
+    return {"segundos": round(total, 1), "con_voz": con_voz, "fotos": total_fotos, "fotos_pedidas": len(pedidas),
+            "efectos": efectos.resumen(planes)}
+
+
+_cache_borrosa = {}
+
+
+def _desenfocada(img):
+    """Versión desenfocada y más oscura de una foto, para fondo de tarjetas y textos."""
+    k = id(img)
+    if k not in _cache_borrosa or _cache_borrosa[k][0] is not img:
+        b = img.filter(ImageFilter.GaussianBlur(14))
+        _cache_borrosa[k] = (img, Image.eval(b, lambda v: int(v * 0.72)))
+    return _cache_borrosa[k][1]
 
 
 if __name__ == "__main__":

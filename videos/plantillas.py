@@ -8,6 +8,7 @@ Ver GUIONES.md para los campos de cada plantilla.
 """
 import math
 
+import efectos
 from motor import (BLANCO, NEGRO, W, WHATSAPP, F, ajustar, avance, celular, chulo, equis, hexc,
                    mezclar, papelito, partir, pildora, pop, qr_dibujo, rebote, suave, texto_borde)
 
@@ -29,7 +30,9 @@ def _texto_grande(d, cx, y, s, tam, color, k, borde=12, ancho=960):
     if not s or k <= 0:
         return
     tam = ajustar(d, s, tam, ancho)
-    texto_borde(d, (cx, y), s, tam * min(k, 1.15), color, borde)
+    r = efectos.entrada(s, cx, y, tam, k)  # pop, caer, deslizar, máquina de escribir... (según la escena)
+    if r and r[0]:
+        texto_borde(d, (r[1], r[2]), r[0], r[3], color, borde)
 
 
 # ------------------------------------------------------------------ gancho
@@ -75,7 +78,8 @@ def burbuja(datos, dur, tema):
             for i, ln in enumerate(lineas):
                 d.text((W / 2, y0 + i * tam * 1.15), ln, font=F(tam), fill=tinta, anchor="mm")
         _texto_grande(d, W / 2, 1010, datos.get("nota", ""), 70, roj, pop(t, t_nota), 8)
-    return dibujar, [(0.1, "pop"), (t_nota, "error")], [0.1, t_nota], []
+    sonido = "error" if datos.get("_animo") in ("tension", "triste") else "pop"
+    return dibujar, [(0.1, "pop"), (t_nota, sonido)], [0.1, t_nota], []
 
 
 # ------------------------------------------------------------------ lista de gastos / cosas
@@ -341,36 +345,144 @@ def cta(datos, dur, tema):
     return dibujar, [(0.0, "golpe"), (0.6, "ding")], [0.0, 0.6], [0.0]
 
 
-# ------------------------------------------------------------------ escena con fotos (historias)
-def escena(datos, dur, tema):
-    """Solo la(s) foto(s) de fondo + textos opcionales. Ideal para contar historias.
-    arriba: texto grande arriba | centro: texto grande al medio |
-    marcador: {"texto": "ESPERANDO", "desde": "00:00", "hasta": "30:05"} contador arriba."""
-    ac, cl, roj = _col(tema, "acento"), _col(tema, "acento2"), _col(tema, "rojo")
-    marc = datos.get("marcador")
+# ------------------------------------------------------------------ etiquetas (stickers)
+ESTILOS_ETIQUETA = ("sello", "cinta", "globo", "neon")
+_PALABRAS_TIEMPO = ("esper", "minuto", "hora", "tarde", "demora", "reloj", "tiempo", "segundo", "llevo", "lleva")
 
+
+def es_reloj(marc, voz=""):
+    """El cronómetro solo tiene sentido si la historia habla de tiempo/espera y trae tiempos tipo 'mm:ss'."""
+    if not isinstance(marc, dict):
+        return False
+    if not all(":" in str(marc.get(k, "")) for k in ("desde", "hasta")):
+        return False
+    texto = (str(marc.get("texto", "")) + " " + voz).lower()
+    return any(p in texto for p in _PALABRAS_TIEMPO)
+
+
+def _estilo_etiqueta(texto, pedido=None):
+    if pedido in ESTILOS_ETIQUETA:
+        return pedido
+    return ESTILOS_ETIQUETA[sum(map(ord, texto)) % len(ESTILOS_ETIQUETA)]
+
+
+def etiqueta(img, t, texto, estilo, tema, y=300):
+    """Sticker con una palabra clave. Cada estilo entra distinto y se sigue moviendo."""
+    if not texto:
+        return
+    ac, roj, cl = _col(tema, "acento"), _col(tema, "rojo"), _col(tema, "acento2")
+    from PIL import Image, ImageDraw
+    tam = 74 if len(texto) <= 12 else 58
+    fuente = F(tam)
+    medida = ImageDraw.Draw(img).textlength(texto, font=fuente)
+    if estilo == "sello":
+        k = avance(t, 0.05, 0.22)
+        if k <= 0:
+            return
+        esc = 2.4 - 1.4 * suave(k)
+        ang = -9 + 1.5 * math.sin(t * 2)
+        pw, ph = int(medida + 90), int(tam * 1.9)
+        capa = Image.new("RGBA", (pw + 20, ph + 20), (0, 0, 0, 0))
+        cd = ImageDraw.Draw(capa)
+        cd.rounded_rectangle((10, 10, pw + 10, ph + 10), radius=18, outline=roj + (255,), width=10)
+        cd.rounded_rectangle((26, 26, pw - 6, ph - 6), radius=12, outline=roj + (170,), width=4)
+        cd.text(((pw + 20) / 2, (ph + 20) / 2), texto, font=fuente, fill=roj + (255,), anchor="mm")
+        capa = capa.resize((max(1, int(capa.width * esc)), max(1, int(capa.height * esc))), Image.BILINEAR)
+        capa = capa.rotate(ang, expand=True, resample=Image.BICUBIC)
+        img.paste(capa, (int(W / 2 - capa.width / 2), int(y - capa.height / 2)), capa)
+    elif estilo == "cinta":
+        k = suave(avance(t, 0.0, 0.35))
+        if k <= 0:
+            return
+        ang = 4 + 1.2 * math.sin(t * 1.7)
+        pw, ph = int(medida + 140), int(tam * 1.7)
+        capa = Image.new("RGBA", (pw, ph), ac + (255,))
+        cd = ImageDraw.Draw(capa)
+        for xx in range(-ph, pw, 46):
+            cd.line((xx, ph, xx + ph, 0), fill=tuple(min(255, v + 25) for v in ac) + (255,), width=14)
+        cd.text((pw / 2, ph / 2), texto, font=fuente, fill=NEGRO + (255,), anchor="mm")
+        capa = capa.rotate(ang, expand=True, resample=Image.BICUBIC)
+        x = W / 2 - capa.width / 2 + (1 - k) * -1100
+        img.paste(capa, (int(x), int(y - capa.height / 2)), capa)
+    elif estilo == "globo":
+        k = pop(t, 0.05, 0.3)
+        if k <= 0:
+            return
+        esc = min(k, 1.1) * (1 + 0.03 * math.sin(t * 5))
+        d = ImageDraw.Draw(img)
+        pw, ph = (medida + 100) * esc, tam * 1.7 * esc
+        cy = y + 8 * math.sin(t * 3)
+        d.rounded_rectangle((W / 2 - pw / 2 + 8, cy - ph / 2 + 10, W / 2 + pw / 2 + 8, cy + ph / 2 + 10),
+                            radius=ph / 2, fill=NEGRO)
+        d.rounded_rectangle((W / 2 - pw / 2, cy - ph / 2, W / 2 + pw / 2, cy + ph / 2), radius=ph / 2, fill=cl)
+        d.text((W / 2, cy), texto, font=F(tam * esc), fill=_col(tema, "tinta"), anchor="mm")
+    else:  # neon: letras que se encienden con parpadeo
+        if t < 0.05:
+            return
+        d = ImageDraw.Draw(img)
+        parpadeo = 0.35 if (t < 0.6 and int(t * 14) % 3 == 0) else 1.0
+        brillo = (0.85 + 0.15 * math.sin(t * 9)) * parpadeo
+        col = tuple(int(v * brillo) for v in ac)
+        d.text((W / 2, y), texto, font=F(tam + 6), fill=col, anchor="mm", stroke_width=10,
+               stroke_fill=tuple(int(v * 0.35 * brillo) for v in ac))
+        d.text((W / 2, y), texto, font=F(tam + 6), fill=tuple(min(255, int(v * 0.4 + 160 * brillo)) for v in ac),
+               anchor="mm")
+
+
+def _reloj(d, t, marc, dur, roj):
     def seg(s, defecto):
         try:
             m, x = [int(v) for v in str(s).split(":")]
             return m * 60 + x
         except ValueError:
             return defecto
+    a, b = seg(marc.get("desde", "00:00"), 0), seg(marc.get("hasta", "30:05"), 1805)
+    v = a + (b - a) * suave(avance(t, 0.1, max(0.5, dur * 0.8)))
+    k = pop(t, 0.0, 0.25)
+    if k:
+        d.rounded_rectangle((W / 2 - 250, 230, W / 2 + 250, 420), radius=30, fill=(25, 22, 22), outline=roj, width=7)
+        d.text((W / 2, 275), marc.get("texto", "ESPERANDO"), font=F(40), fill=(200, 195, 190), anchor="mm")
+        d.text((W / 2, 360), f"{int(v) // 60:02d}:{int(v) % 60:02d}", font=F(110), fill=roj, anchor="mm")
+
+
+# ------------------------------------------------------------------ escena con fotos (historias)
+def escena(datos, dur, tema):
+    """Solo la(s) foto(s) de fondo + textos opcionales. Ideal para contar historias.
+    arriba: texto grande arriba | centro: texto grande al medio |
+    etiqueta: palabra clave como sticker (estilo_etiqueta: sello, cinta, globo, neon) |
+    marcador: {"texto": "ESPERANDO", "desde": "00:00", "hasta": "30:05"} cronómetro, SOLO si la historia
+    habla de esperar/tiempo; si no, se muestra como etiqueta."""
+    ac, cl, roj = _col(tema, "acento"), _col(tema, "acento2"), _col(tema, "rojo")
+    marc = datos.get("marcador")
+    reloj = es_reloj(marc, datos.get("voz", ""))
+    texto_et = str(datos.get("etiqueta") or (marc.get("texto", "") if isinstance(marc, dict) and not reloj else "")).strip()
+    estilo_et = _estilo_etiqueta(texto_et, datos.get("estilo_etiqueta"))
+    arriba_y = 560 if (reloj or texto_et) else 330
 
     def dibujar(img, d, t):
-        if marc:
-            a, b = seg(marc.get("desde", "00:00"), 0), seg(marc.get("hasta", "30:05"), 1805)
-            v = a + (b - a) * suave(avance(t, 0.1, max(0.5, dur * 0.8)))
-            k = pop(t, 0.0, 0.25)
-            if k:
-                d.rounded_rectangle((W / 2 - 250, 230, W / 2 + 250, 420), radius=30, fill=(25, 22, 22), outline=roj, width=7)
-                d.text((W / 2, 275), marc.get("texto", "ESPERANDO"), font=F(40), fill=(200, 195, 190), anchor="mm")
-                d.text((W / 2, 360), f"{int(v) // 60:02d}:{int(v) % 60:02d}", font=F(110), fill=roj, anchor="mm")
-        _texto_grande(d, W / 2, 560 if marc else 330, datos.get("arriba", ""), 96, cl, pop(t, 0.15), 11)
+        if reloj:
+            _reloj(d, t, marc, dur, roj)
+        elif texto_et:
+            etiqueta(img, t, texto_et, estilo_et, tema, 320)
+            d = ImageDraw_(img)
+        _texto_grande(d, W / 2, arriba_y, datos.get("arriba", ""), 96, cl, pop(t, 0.15), 11)
         _texto_grande(d, W / 2, 900, datos.get("centro", ""), 130, ac, pop(t, 0.35), 13)
     ev = [(0.15, "pop")] if datos.get("arriba") else []
-    if marc:
+    golpes = [0.35] if datos.get("centro") else []
+    sacudidas = []
+    if reloj:
         ev += [(0.1 + i * 0.12, "tic") for i in range(int(dur * 0.8 / 0.12))]
-    return dibujar, ev, [0.35] if datos.get("centro") else [], []
+    elif texto_et:
+        ev += [{"sello": (0.2, "golpe"), "cinta": (0.0, "swish"), "globo": (0.05, "pop"),
+                "neon": (0.1, "brillo")}[estilo_et]]
+        if estilo_et == "sello":
+            golpes.append(0.2); sacudidas.append(0.2)
+    return dibujar, ev, golpes, sacudidas
+
+
+def ImageDraw_(img):
+    from PIL import ImageDraw
+    return ImageDraw.Draw(img)
 
 
 PLANTILLAS = {
