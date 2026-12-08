@@ -75,7 +75,8 @@ que esperen el final, y que la primera foto muestre el problema (cara de rabia, 
 Valores que empiezan con `-` salen en rojo y con `+` en verde. Ejemplos completos: `videos/ejemplos/`.
 
 ## Para la tarea de Claude de la mañana
-Cada mañana: lee `metricas/<marca>.md` y `metricas/creados-<marca>.md`, mira qué ganchos y
+Cada mañana: lee `metricas/<marca>.md`, `metricas/creados-<marca>.md` y `metricas/competencia-<marca>.md`
+(lo que mejor le funciona a la competencia; las cuentas se eligen en `competencia.txt`), mira qué ganchos y
 plantillas tuvieron más vistas, compartidos y guardados, y escribe los guiones del día en
 `<marca>/guiones/` con este formato. Repite lo que funcionó, cambia lo que no, y no uses el mismo
 gancho dos veces seguidas.
