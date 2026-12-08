@@ -1,0 +1,142 @@
+"""Convierte un guion (dict, ver GUIONES.md) en un .mp4 vertical con voz, música y subtítulos."""
+import os
+import subprocess
+import tempfile
+
+import numpy as np
+from PIL import ImageDraw
+
+import motor
+from motor import FPS, H, SR, TEMAS, W, hexc
+from plantillas import PLANTILLAS
+
+DURACION_MAXIMA = 90  # segundos; los Reels cortos funcionan mejor
+
+
+class ErrorGuion(ValueError):
+    pass
+
+
+def validar(guion):
+    if not isinstance(guion, dict):
+        raise ErrorGuion("El guion debe ser un objeto JSON { ... }.")
+    escenas = guion.get("escenas")
+    if not isinstance(escenas, list) or not escenas:
+        raise ErrorGuion("Falta la lista 'escenas'.")
+    for i, e in enumerate(escenas, 1):
+        if not isinstance(e, dict) or e.get("tipo") not in PLANTILLAS:
+            raise ErrorGuion(f"Escena {i}: 'tipo' debe ser uno de: {', '.join(PLANTILLAS)}.")
+
+
+def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
+    """Crea el video en 'salida'. Devuelve {'segundos': .., 'con_voz': bool}."""
+    validar(guion)
+    tema = TEMAS[clave_marca]
+    voz_tts = guion.get("voz_tts") or tema["voz"]
+    velocidad = guion.get("velocidad", "+8%")
+    destacadas = {p.upper() for p in guion.get("destacar", [])}
+    tmp = carpeta_tmp or tempfile.mkdtemp(prefix="video-")
+
+    # 1) Voz y duración de cada escena
+    escenas, inicio, palabras, trozos_voz, con_voz = [], 0.0, [], [], False
+    for e in guion["escenas"]:
+        texto_voz = (e.get("voz") or "").strip()
+        muestras, tiempos = motor.generar_voz(texto_voz, voz_tts, velocidad) if texto_voz else (None, None)
+        if muestras is not None:
+            con_voz = True
+            dur = len(muestras) / SR + 0.3
+            if not tiempos:  # la voz salió pero sin tiempos por palabra: se reparten
+                paso = (dur - 0.3) / max(1, len(texto_voz.split()))
+                tiempos = [(i * paso, (i + 1) * paso, p) for i, p in enumerate(texto_voz.split())]
+        else:
+            tiempos = motor.tiempos_sin_voz(texto_voz)
+            dur = (tiempos[-1][1] + 0.5) if tiempos else 2.0
+        dur = max(dur, float(e.get("min", 1.8)))
+        trozos_voz.append((inicio, muestras))
+        palabras += [(inicio + a, inicio + b, p) for a, b, p in tiempos]
+        dibujar, ev, golpes, sacudidas = PLANTILLAS[e["tipo"]](e, dur, tema)
+        escenas.append({"inicio": inicio, "dur": dur, "dibujar": dibujar, "ev": ev,
+                        "golpes": golpes, "sacudidas": sacudidas})
+        inicio += dur
+    total = inicio
+    faltantes = [i for i, (o, m) in enumerate(trozos_voz, 1) if m is None and (guion["escenas"][i - 1].get("voz") or "").strip()]
+    if con_voz and faltantes:
+        # Unas escenas con voz y otras sin ella se ve mal: mejor reintentar en la próxima ejecución.
+        raise RuntimeError(f"La voz falló en las escenas {faltantes}; se reintenta luego.")
+    if total > DURACION_MAXIMA:
+        raise ErrorGuion(f"El video dura {total:.0f} s; el máximo es {DURACION_MAXIMA} s. Acorta la voz.")
+
+    # 2) Momentos globales de efectos
+    eventos, golpes, sacudidas, destellos = [], [], [], []
+    for i, s in enumerate(escenas):
+        o = s["inicio"]
+        if i > 0:
+            destellos.append(o); eventos.append((o, "whoosh"))
+        eventos += [(o + t, k) for t, k in s["ev"]]
+        golpes += [o + t for t in s["golpes"]]
+        sacudidas += [o + t for t in s["sacudidas"]]
+    grupos = motor.grupos_subtitulos(palabras)
+    fondo = motor.degradado(hexc(tema["fondo"][0]), hexc(tema["fondo"][1]))
+    color_barra = hexc(tema["acento"])
+
+    def fotograma(t):
+        idx = max(i for i, s in enumerate(escenas) if s["inicio"] <= t + 1e-6)
+        s = escenas[idx]
+        img = fondo.copy()
+        d = ImageDraw.Draw(img)
+        s["dibujar"](img, d, t - s["inicio"])
+        motor.dibujar_subtitulos(d, t, grupos, destacadas)
+        img = motor.camara(img, t, golpes, sacudidas)
+        img = motor.destello(img, t, destellos)
+        ImageDraw.Draw(img).rectangle((0, 0, W * t / total, 12), fill=color_barra)
+        return img
+
+    # 3) Imagen: un archivo cada 5 s, luego se unen sin recodificar
+    n = int(round(total * FPS))
+    partes = []
+    for ci, desde in enumerate(range(0, n, 150)):
+        parte = os.path.join(tmp, f"parte{ci:03d}.mp4")
+        temporal = parte[:-4] + ".tmp.mp4"
+        pr = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+                               "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast",
+                               "-crf", "20", "-pix_fmt", "yuv420p", temporal], stdin=subprocess.PIPE)
+        for i in range(desde, min(n, desde + 150)):
+            pr.stdin.write(fotograma(i / FPS).tobytes())
+        pr.stdin.close()
+        if pr.wait() != 0:
+            raise RuntimeError("ffmpeg no pudo codificar el video")
+        os.replace(temporal, parte)
+        partes.append(parte)
+    lista = os.path.join(tmp, "partes.txt")
+    with open(lista, "w") as f:
+        f.write("".join(f"file '{p}'\n" for p in partes))
+    solo_imagen = os.path.join(tmp, "imagen.mp4")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lista,
+                    "-c", "copy", solo_imagen], check=True)
+
+    # 4) Sonido: voz + música (que baja cuando habla) + efectos
+    voz = None
+    if con_voz:
+        voz = np.zeros(int(total * SR) + SR)
+        for o, m in trozos_voz:
+            if m is not None:
+                i = int(o * SR)
+                voz[i:i + len(m)] += m[:len(voz) - i]
+        voz = voz[:int(total * SR)]
+    wav = os.path.join(tmp, "audio.wav")
+    motor.mezclar_audio(wav, total, eventos, voz)
+
+    temporal = salida[:-4] + ".tmp.mp4"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", solo_imagen, "-i", wav, "-map", "0:v", "-map", "1:a",
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", temporal],
+                   check=True)
+    os.replace(temporal, salida)
+    return {"segundos": round(total, 1), "con_voz": con_voz}
+
+
+if __name__ == "__main__":
+    # Prueba local:  python3 videos/armar.py guion.json cartas salida.mp4
+    import json
+    import sys
+    g = json.load(open(sys.argv[1], encoding="utf-8"))
+    print(armar_video(g, sys.argv[2], sys.argv[3]))

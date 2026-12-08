@@ -1,0 +1,165 @@
+"""Crea videos a partir de guiones y los deja en la cola del publicador.
+
+Busca en Dropbox  /<marca>/guiones/*.json  (marca = cafe o cartas). Por cada guion:
+  1. arma el video vertical con voz, música, efectos y subtítulos (carpeta videos/)
+  2. sube a /<marca>/cola/ el .mp4 y luego su .txt (FECHA + copy)  -> el publicador lo saca a su hora
+  3. mueve el guion a /<marca>/guiones/hechos/  (o a /revisar/ si está mal escrito, con una Issue)
+  4. anota el video en /metricas/creados-<marca>.md para comparar después con las métricas
+
+Formato de los guiones: GUIONES.md. No publica nada por sí mismo.
+"""
+import json
+import os
+import re
+import sys
+import tempfile
+import time
+import traceback
+from datetime import datetime
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "videos"))
+
+from armar import ErrorGuion, armar_video  # noqa: E402
+from comun import MARCAS, ZONA_COLOMBIA, ErrorRed, abrir_issue, limpio, log  # noqa: E402
+from dropbox_api import Dropbox, ErrorDropbox  # noqa: E402
+from publicar import LIMITE_COPY_IG, interpretar_fecha  # noqa: E402
+
+MINUTOS_MAXIMOS = 30   # no empezar guiones nuevos pasado este tiempo (el resto sale en la próxima ejecución)
+LINEAS_REGISTRO = 120
+INICIO = time.time()
+
+
+def nombre_seguro(nombre):
+    base = re.sub(r"[^A-Za-z0-9_-]+", "-", nombre.rsplit(".", 1)[0]).strip("-").lower()
+    return base or "video"
+
+
+def leer_guion(contenido):
+    try:
+        guion = json.loads(contenido.decode("utf-8-sig"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as e:
+        raise ErrorGuion(f"El JSON está mal escrito: {e}") from None
+    if not isinstance(guion, dict):
+        raise ErrorGuion("El guion debe ser un objeto JSON { ... }.")
+    if not guion.get("fecha"):
+        raise ErrorGuion("Falta 'fecha', por ejemplo \"2026-12-08 15:00\".")
+    fecha = interpretar_fecha(str(guion["fecha"]))
+    copy = str(guion.get("copy", "")).strip()
+    if len(copy) > LIMITE_COPY_IG:
+        raise ErrorGuion(f"El copy tiene {len(copy)} caracteres; Instagram acepta máximo {LIMITE_COPY_IG}.")
+    return guion, fecha, copy
+
+
+def anotar(db, clave, nombre_video, fecha, guion, info):
+    archivo = f"creados-{clave}.md"
+    previo = db.leer_metricas(archivo)
+    lineas = [l for l in previo.splitlines() if l.startswith("| 20")]
+    tipos = " > ".join(e.get("tipo", "?") for e in guion["escenas"])
+    gancho = (guion["escenas"][0].get("voz") or "").replace("|", "/")[:90]
+    primera = (guion.get("copy") or "").split("\n")[0].replace("|", "/")[:70]
+    lineas.append(f"| {fecha:%Y-%m-%d %H:%M} | {nombre_video} | {info['segundos']} s | "
+                  f"{'sí' if info['con_voz'] else 'no'} | {tipos} | {gancho} | {primera} |")
+    lineas = lineas[-LINEAS_REGISTRO:]
+    texto = ("# Videos creados automáticamente (" + MARCAS[clave]["nombre"] + ")\n\n"
+             "Compara la primera línea del copy con métricas/" + clave + ".md para ver qué plantillas y ganchos funcionan.\n\n"
+             "| Publicación | Archivo | Duración | Voz | Escenas | Gancho (voz de la 1.ª escena) | 1.ª línea del copy |\n"
+             "|---|---|---|---|---|---|---|\n" + "\n".join(lineas) + "\n")
+    db.guardar_metricas(archivo, texto)
+
+
+def procesar(db, clave, entrada):
+    nombre = entrada["name"]
+    ruta = entrada["path_lower"]
+    carpeta = f"/{clave}/guiones"
+    try:
+        guion, fecha, copy = leer_guion(db.descargar(ruta))
+        with tempfile.TemporaryDirectory(prefix="video-") as tmp:
+            salida = os.path.join(tmp, "final.mp4")
+            log(f"[{clave}] Armando {nombre} ...")
+            info = armar_video(guion, clave, salida, tmp)
+            with open(salida, "rb") as f:
+                datos = f.read()
+        base = nombre_seguro(nombre)
+        final = db.subir_a_cola(clave, f"{base}.mp4", datos)            # primero el video
+        base_final = final.rsplit(".", 1)[0]
+        texto = f"FECHA: {fecha:%Y-%m-%d %H:%M}\n{copy}\n".encode("utf-8")
+        db.subir_a_cola(clave, f"{base_final}.txt", texto, renombrar=False)  # luego el .txt
+        db.mover(ruta, f"{carpeta}/hechos/{nombre}")
+        log(f"[{clave}] {nombre}: listo en la cola como {final} ({info['segundos']} s, "
+            f"{'con voz' if info['con_voz'] else 'SIN voz'}), sale el {fecha:%Y-%m-%d %H:%M}.")
+        if not info["con_voz"]:
+            abrir_issue(f"Video sin voz ({clave})",
+                        f"El video {final} se creó sin narración porque la voz (edge-tts) no respondió. "
+                        "Igual quedó en la cola con subtítulos y música. Si prefieres que no salga así, "
+                        f"bórralo de /{clave}/cola antes de su hora.",
+                        prefijo_dedup=f"Video sin voz ({clave})")
+        try:
+            anotar(db, clave, final, fecha, guion, info)
+        except Exception as e:
+            log(f"[{clave}] No pude anotar {final} en el registro: {limpio(e)}")
+    except (ErrorGuion, ValueError) as e:
+        log(f"[{clave}] {nombre}: {e}")
+        db.mover(ruta, f"{carpeta}/revisar/{nombre}")
+        abrir_issue(f"Guion con problema ({clave}): {nombre}",
+                    f"{e}\n\nEl guion quedó en Dropbox, en {carpeta}/revisar. Corrígelo y vuélvelo a poner en "
+                    f"{carpeta}. Formato: GUIONES.md.", prefijo_dedup=f"Guion con problema ({clave}): {nombre}")
+
+
+def prueba(db):
+    """Arma los guiones de videos/ejemplos/ y los deja en /<marca>/pruebas/ (NO se publican)."""
+    carpeta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "videos", "ejemplos")
+    for archivo in sorted(os.listdir(carpeta)):
+        if not archivo.endswith(".json"):
+            continue
+        clave = "cafe" if archivo.startswith("cafe") else "cartas"
+        guion = json.load(open(os.path.join(carpeta, archivo), encoding="utf-8"))
+        with tempfile.TemporaryDirectory(prefix="video-") as tmp:
+            salida = os.path.join(tmp, "final.mp4")
+            log(f"[prueba] Armando {archivo} ...")
+            info = armar_video(guion, clave, salida, tmp)
+            with open(salida, "rb") as f:
+                final = db.subir_a_cola(clave, nombre_seguro(archivo) + ".mp4", f.read(), carpeta="pruebas")
+        log(f"[prueba] {archivo} -> /{clave}/pruebas/{final} ({info['segundos']} s, "
+            f"{'CON voz' if info['con_voz'] else 'SIN voz'})")
+
+
+def main():
+    log(f"Creación de videos {datetime.now(ZONA_COLOMBIA):%Y-%m-%d %H:%M} hora Colombia")
+    try:
+        db = Dropbox()
+    except ErrorRed as e:
+        log(f"Sin conexión con Dropbox: {e}")
+        return
+    except ErrorDropbox as e:
+        abrir_issue("Dropbox no dio acceso al creador de videos", f"{e}\n\nRevisa los secretos DROPBOX_* en GitHub.")
+        return
+    if os.environ.get("MODO_PRUEBA") == "true":
+        prueba(db)
+        return
+    for clave in MARCAS:
+        try:
+            archivos = [e for e in db.listar(f"/{clave}/guiones") if e["name"].lower().endswith(".json")]
+        except ErrorDropbox as e:
+            if "not_found" in str(e):
+                log(f"[{clave}] No existe la carpeta /{clave}/guiones (créala en Dropbox para usarla).")
+                continue
+            raise
+        if not archivos:
+            log(f"[{clave}] No hay guiones nuevos.")
+        for entrada in sorted(archivos, key=lambda e: e["name"]):
+            if time.time() - INICIO > MINUTOS_MAXIMOS * 60:
+                log("Se acabó el tiempo de esta ejecución; los guiones que faltan salen en la próxima.")
+                return
+            try:
+                procesar(db, clave, entrada)
+            except Exception:
+                log(f"[{clave}] Error inesperado con {entrada['name']}:\n{limpio(traceback.format_exc())}")
+                abrir_issue(f"Error inesperado al crear videos ({clave})",
+                            f"Guion: {entrada['name']} (sigue en /{clave}/guiones; se reintenta en la próxima ejecución)"
+                            f"\n\n```\n{limpio(traceback.format_exc())[-1500:]}\n```",
+                            prefijo_dedup=f"Error inesperado al crear videos ({clave})")
+
+
+if __name__ == "__main__":
+    main()
+    sys.exit(0)

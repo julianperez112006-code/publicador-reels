@@ -123,6 +123,32 @@ class Dropbox:
         if resp != 200:
             raise ErrorDropbox(limpio(f"Dropbox no guardó {ruta}: {como_json(c).get('error_summary') or resp}"))
 
+    # --- videos creados por crear_videos.py ---
+    def subir_a_cola(self, clave, nombre, datos, renombrar=True, carpeta="cola"):
+        """Sube un archivo SOLO a /<marca>/cola/ (o /<marca>/pruebas/). Nunca reemplaza: si el
+        nombre existe, Dropbox le pone (1), (2)... Devuelve el nombre final."""
+        if clave not in ("cafe", "cartas") or carpeta not in ("cola", "pruebas") or "/" in nombre or ".." in nombre:
+            raise ErrorDropbox(f"Subida bloqueada: {clave}/{carpeta}/{nombre}")
+        ruta = f"/{clave}/{carpeta}/{nombre}"
+        resp, _, c = http("POST", "https://content.dropboxapi.com/2/files/upload", {
+            **self._cab(),
+            "Dropbox-API-Arg": json.dumps({"path": ruta, "mode": "add", "autorename": renombrar,
+                                           "strict_conflict": not renombrar, "mute": True}),
+            "Content-Type": "application/octet-stream",
+        }, raw=datos, timeout=300)
+        if resp != 200:
+            raise ErrorDropbox(limpio(f"Dropbox no subió {ruta}: {como_json(c).get('error_summary') or resp}"))
+        return como_json(c)["name"]
+
+    def leer_metricas(self, nombre):
+        """Lee /metricas/<nombre>; '' si no existe."""
+        try:
+            return self.descargar(f"/metricas/{nombre}").decode("utf-8")
+        except ErrorDropbox as e:
+            if "not_found" in str(e):
+                return ""
+            raise
+
     # --- memoria del programa (intentos fallidos, movimientos y envíos de Buffer pendientes) ---
     def leer_estado(self):
         try:

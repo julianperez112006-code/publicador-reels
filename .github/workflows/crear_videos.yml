@@ -1,0 +1,55 @@
+name: Crear videos
+
+# Lee los guiones de Dropbox (/cafe/guiones y /cartas/guiones), arma los videos con voz
+# y los deja en la cola. El publicador los saca a su hora. Formato: GUIONES.md
+on:
+  schedule:
+    - cron: "17 11 * * *"   # 11:17 UTC = 6:17 a.m. Colombia (después de las tareas de Claude de la mañana)
+    - cron: "17 17 * * *"   # 17:17 UTC = 12:17 p.m. Colombia (por si dejaste guiones en la mañana)
+  workflow_dispatch:
+    inputs:
+      prueba:
+        description: "Prueba: arma los ejemplos y los deja en /<marca>/pruebas (no se publican)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: crear-videos
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  crear:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar herramientas (ffmpeg, Pillow, numpy, voz)
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          python -m pip install --quiet --disable-pip-version-check pillow numpy edge-tts
+
+      - name: Bajar la letra Poppins (licencia libre OFL)
+        run: |
+          mkdir -p videos/fuentes
+          for p in Bold Medium BoldItalic; do
+            curl -fsSL -o "videos/fuentes/Poppins-$p.ttf" \
+              "https://github.com/google/fonts/raw/main/ofl/poppins/Poppins-$p.ttf" || echo "No bajó Poppins-$p (se usa otra letra)"
+          done
+
+      - name: Crear videos y dejarlos en la cola
+        run: python crear_videos.py
+        env:
+          PYTHONUNBUFFERED: "1"
+          MODO_PRUEBA: ${{ inputs.prueba }}
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
