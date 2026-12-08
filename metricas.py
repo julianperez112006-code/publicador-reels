@@ -151,6 +151,11 @@ def main():
         db.guardar_metricas(f"{clave}.md", armar_texto(cfg["nombre"], filas, faltan, errores, ahora))
         log(f"[{clave}] {len(filas)} videos guardados en /metricas/{clave}.md "
             f"({len(faltan)} datos faltantes, {len(errores)} errores)")
+    try:  # estudio de la competencia: si falla, no daña las métricas propias
+        import competencia
+        competencia.correr(db)
+    except Exception as e:
+        log(f"Competencia: no se pudo estudiar ({type(e).__name__}: {str(e)[:200]})")
     return 1 if hubo_error else 0
 
 

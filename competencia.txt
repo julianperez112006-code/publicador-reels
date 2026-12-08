@@ -1,0 +1,9 @@
+# Cuentas de Instagram de la competencia o de referencia que el sistema estudia cada día.
+# Una por línea, sin @. Deben ser cuentas de NEGOCIO o CREADOR (las personales no se pueden leer).
+# Debajo de [cartas] las de restaurantes / cartas digitales / marketing para restaurantes.
+# Debajo de [cafe] las de caficultores, fincas, apps del campo.
+
+[cartas]
+anomalia.business
+
+[cafe]
