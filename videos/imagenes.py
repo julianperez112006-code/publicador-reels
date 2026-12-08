@@ -41,7 +41,9 @@ def disponible():
 def _pedir(prompt, semilla):
     cuenta = os.environ["CLOUDFLARE_ACCOUNT_ID"].strip()
     url = f"https://api.cloudflare.com/client/v4/accounts/{cuenta}/ai/run/{MODELO}"
-    cuerpo = json.dumps({"prompt": prompt[:2000], "steps": 4, "seed": semilla}).encode("utf-8")
+    # Este modelo solo acepta "prompt" y "steps" (no "seed"): la semilla va dentro del texto
+    # para que dos tomas iguales no salgan idénticas.
+    cuerpo = json.dumps({"prompt": f"{prompt[:1990]} #{semilla}", "steps": 4}).encode("utf-8")
     req = urllib.request.Request(url, data=cuerpo, method="POST", headers={
         "Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"].strip(),
         "Content-Type": "application/json"})
@@ -80,6 +82,8 @@ def una(prompt, semilla):
                 _apagado.append(True)
                 return None
             error = f"HTTP {e.code}: {texto}"
+            if e.code == 400:  # pedido mal hecho: reintentar no sirve
+                break
         except Exception as e:  # red, respuesta rara
             error = f"{type(e).__name__}: {str(e)[:150]}"
         time.sleep(2 + intento * 3)
