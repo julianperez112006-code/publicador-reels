@@ -52,7 +52,7 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
             fotos_escena.setdefault(i, []).append(img)
     total_fotos = sum(len(v) for v in fotos_escena.values())
     if pedidas:
-        print(f"  fotos: {total_fotos} de {len(pedidas)}", flush=True)
+        print(f"  fotos: {total_fotos} de {len(pedidas)} ({imagenes.resumen()['modelo'].split('/')[-1]})", flush=True)
 
     # 1) Voz y duración de cada escena
     escenas, inicio, palabras, trozos_voz, con_voz = [], 0.0, [], [], False
