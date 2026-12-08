@@ -35,7 +35,7 @@ Si la voz no responde, el video sale igual con subtítulos y música, y llega un
 
 ## Fotos de fondo con IA (gratis con Cloudflare)
 Cualquier escena puede llevar `"fotos": ["descripción en inglés", ...]`. El sistema las crea con
-FLUX.1 Schnell en Cloudflare (gratis hasta ~100 imágenes al día) y cambia de toma cada ~1,4 s con
+FLUX.2 klein en Cloudflare, con FLUX.1 Schnell de respaldo (gratis hasta ~90 imágenes al día) y cambia de toma cada ~1,4 s con
 zoom y paneo (de cada foto saca una toma abierta y un primer plano).
 - `personajes` (en el guion): `{"cliente": "a Colombian man ... green t-shirt"}` y en las fotos se usa `{cliente}`,
   para que el personaje se parezca en todas. Describirlo siempre igual y con detalle.
