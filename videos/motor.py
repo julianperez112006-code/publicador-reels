@@ -250,17 +250,15 @@ def _voz_clonada(texto, referencia, velocidad):
     import torch
     m = _modelo_clon()
     partes = []
-    for frase in _frases(texto):
+    for frase in _frases(texto, maximo=1):  # una frase por vez, como en la prueba
+        # cfg_weight=0 y exaggeration=0.4: así sonó menos argentino y más fluido (Julian eligió esta prueba)
         wav = m.generate(frase, language_id="es", audio_prompt_path=referencia,
-                         exaggeration=0.5, cfg_weight=0.5)
+                         exaggeration=0.4, cfg_weight=0.0)
         x = wav.squeeze().detach().cpu().numpy().astype(np.float64)
         x = np.interp(np.arange(0, len(x), m.sr / SR), np.arange(len(x)), x)  # 24 kHz -> 44.1 kHz
         partes += [_recortar_silencio(x), np.zeros(int(0.18 * SR))]
     muestras = np.concatenate(partes[:-1]) if partes else None
-    try:  # misma velocidad que se le pide a edge-tts ("+8%" -> 1.08x, sin cambiar el tono)
-        factor = 1 + float(str(velocidad).strip().rstrip("%")) / 100
-    except ValueError:
-        factor = 1.0
+    factor = 1.0  # sin acelerar: Julian eligió la prueba a velocidad natural ('velocidad' es solo para edge-tts)
     if muestras is not None and abs(factor - 1) > 0.01:
         crudo = (np.clip(muestras, -1, 1) * 32767).astype(np.int16).tobytes()
         r = subprocess.run(["ffmpeg", "-v", "error", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-",
