@@ -124,12 +124,12 @@ class Dropbox:
             raise ErrorDropbox(limpio(f"Dropbox no guardó {ruta}: {como_json(c).get('error_summary') or resp}"))
 
     # --- videos creados por crear_videos.py ---
-    def subir_a_cola(self, clave, nombre, datos, renombrar=True):
-        """Sube un archivo SOLO a /<marca>/cola/. Nunca reemplaza: si el nombre existe,
-        Dropbox le pone (1), (2)... Devuelve el nombre final."""
-        if clave not in ("cafe", "cartas") or "/" in nombre or ".." in nombre:
-            raise ErrorDropbox(f"Subida bloqueada: {clave}/{nombre}")
-        ruta = f"/{clave}/cola/{nombre}"
+    def subir_a_cola(self, clave, nombre, datos, renombrar=True, carpeta="cola"):
+        """Sube un archivo SOLO a /<marca>/cola/ (o /<marca>/pruebas/). Nunca reemplaza: si el
+        nombre existe, Dropbox le pone (1), (2)... Devuelve el nombre final."""
+        if clave not in ("cafe", "cartas") or carpeta not in ("cola", "pruebas") or "/" in nombre or ".." in nombre:
+            raise ErrorDropbox(f"Subida bloqueada: {clave}/{carpeta}/{nombre}")
+        ruta = f"/{clave}/{carpeta}/{nombre}"
         resp, _, c = http("POST", "https://content.dropboxapi.com/2/files/upload", {
             **self._cab(),
             "Dropbox-API-Arg": json.dumps({"path": ruta, "mode": "add", "autorename": renombrar,

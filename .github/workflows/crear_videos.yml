@@ -7,6 +7,11 @@ on:
     - cron: "17 11 * * *"   # 11:17 UTC = 6:17 a.m. Colombia (después de las tareas de Claude de la mañana)
     - cron: "17 17 * * *"   # 17:17 UTC = 12:17 p.m. Colombia (por si dejaste guiones en la mañana)
   workflow_dispatch:
+    inputs:
+      prueba:
+        description: "Prueba: arma los ejemplos y los deja en /<marca>/pruebas (no se publican)"
+        type: boolean
+        default: false
 
 concurrency:
   group: crear-videos
@@ -43,6 +48,7 @@ jobs:
         run: python crear_videos.py
         env:
           PYTHONUNBUFFERED: "1"
+          MODO_PRUEBA: ${{ inputs.prueba }}
           DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
           DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}

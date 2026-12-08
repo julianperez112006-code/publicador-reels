@@ -105,6 +105,24 @@ def procesar(db, clave, entrada):
                     f"{carpeta}. Formato: GUIONES.md.", prefijo_dedup=f"Guion con problema ({clave}): {nombre}")
 
 
+def prueba(db):
+    """Arma los guiones de videos/ejemplos/ y los deja en /<marca>/pruebas/ (NO se publican)."""
+    carpeta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "videos", "ejemplos")
+    for archivo in sorted(os.listdir(carpeta)):
+        if not archivo.endswith(".json"):
+            continue
+        clave = "cafe" if archivo.startswith("cafe") else "cartas"
+        guion = json.load(open(os.path.join(carpeta, archivo), encoding="utf-8"))
+        with tempfile.TemporaryDirectory(prefix="video-") as tmp:
+            salida = os.path.join(tmp, "final.mp4")
+            log(f"[prueba] Armando {archivo} ...")
+            info = armar_video(guion, clave, salida, tmp)
+            with open(salida, "rb") as f:
+                final = db.subir_a_cola(clave, nombre_seguro(archivo) + ".mp4", f.read(), carpeta="pruebas")
+        log(f"[prueba] {archivo} -> /{clave}/pruebas/{final} ({info['segundos']} s, "
+            f"{'CON voz' if info['con_voz'] else 'SIN voz'})")
+
+
 def main():
     log(f"Creación de videos {datetime.now(ZONA_COLOMBIA):%Y-%m-%d %H:%M} hora Colombia")
     try:
@@ -114,6 +132,9 @@ def main():
         return
     except ErrorDropbox as e:
         abrir_issue("Dropbox no dio acceso al creador de videos", f"{e}\n\nRevisa los secretos DROPBOX_* en GitHub.")
+        return
+    if os.environ.get("MODO_PRUEBA") == "true":
+        prueba(db)
         return
     for clave in MARCAS:
         try:
