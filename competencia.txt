@@ -2,8 +2,24 @@
 # Una por línea, sin @. Deben ser cuentas de NEGOCIO o CREADOR (las personales no se pueden leer).
 # Debajo de [cartas] las de restaurantes / cartas digitales / marketing para restaurantes.
 # Debajo de [cafe] las de caficultores, fincas, apps del campo.
+# Hashtags: una línea 'tag:palabra' (sin #). Instagram permite máximo 30 hashtags distintos por semana.
 
 [cartas]
 anomalia.business
+qamarero
+lastapp
+thefork_es
+covermanager
+tag:restaurantes
+tag:menudigital
+tag:restaurantescolombia
+tag:duenosderestaurante
 
 [cafe]
+juanvaldezcafe
+federaciondecafeteros
+cafedecolombia
+cenicafe
+tag:caficultores
+tag:cafecolombiano
+tag:fincacafetera
