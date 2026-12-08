@@ -220,7 +220,7 @@ def telefono(datos, dur, tema):
         d.rectangle((sx0, sy0 + 140, sx1, sy0 + 190), fill=cab)
         titulo = datos.get("titulo", "")
         d.text(((sx0 + sx1) / 2, sy0 + 118), titulo, font=F(ajustar(d, titulo, 38, sx1 - sx0 - 40)), fill=BLANCO, anchor="mm")
-        con_foto = datos.get("fotos", True)
+        con_foto = datos.get("circulos", True)
         for i, (fila, ti) in enumerate(zip(filas, tiempos)):
             b = pop(t, ti, 0.25)
             if b <= 0:

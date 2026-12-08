@@ -54,7 +54,7 @@ zoom y paneo (de cada foto saca una toma abierta y un primer plano).
 | `burbuja` | Lo que dice alguien | `quien`, `texto`, `nota` |
 | `lista` | Gastos, problemas, ventajas | `titulo`, `items` [[nombre, valor]], `total`, `color` (`rojo`/`verde`) |
 | `punto` | Punto numerado con dibujo | `n`, `de`, `titulo`, `equis` (true/false), `dibujo`: `pdf`, `lapicero` (`plato`, `antes`, `despues`), `sinfoto` (`platos`), `papelitos`, `reloj` (`hasta`: "30:05") |
-| `telefono` | La app o la carta en el celular | `titulo`, `filas` [[nombre, valor]], `fotos` (true/false), `boton`, `total` {`etiqueta`, `valor` número} |
+| `telefono` | La app o la carta en el celular | `titulo`, `filas` [[nombre, valor]], `circulos` (true/false: dibujito de plato al lado), `boton`, `total` {`etiqueta`, `valor` número} |
 | `precio` | Cambiar un precio en segundos | `titulo`, `plato`, `antes`, `despues` |
 | `chulos` | Lista de ventajas con ✓ | `titulo`, `items` |
 | `texto` | Frases sueltas grandes | `lineas` (una con `*` al inicio sale en color) |

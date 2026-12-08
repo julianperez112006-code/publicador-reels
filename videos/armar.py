@@ -42,7 +42,7 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
     tmp = carpeta_tmp or tempfile.mkdtemp(prefix="video-")
 
     # 0) Fotos de fondo con IA (todas de una vez, en paralelo)
-    pedidas = [(i, p) for i, e in enumerate(guion["escenas"]) for p in (e.get("fotos") or [])][:MAXIMO_FOTOS_GUION]
+    pedidas = [(i, p) for i, e in enumerate(guion["escenas"]) for p in (e["fotos"] if isinstance(e.get("fotos"), list) else [])][:MAXIMO_FOTOS_GUION]
     semilla = int(hashlib.sha1(str(guion.get("fecha", "")).encode()).hexdigest()[:6], 16) % 100000
     fotos_ok = imagenes.varias([p for _, p in pedidas], clave_marca, guion.get("estilo", ""),
                                guion.get("personajes"), semilla)
