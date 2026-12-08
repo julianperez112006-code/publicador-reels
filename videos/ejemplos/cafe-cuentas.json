@@ -12,7 +12,7 @@
      "voz": "Pero hagamos cuentas: jornales, abono, transporte, fumigada."},
     {"tipo": "punto", "dibujo": "papelitos", "titulo": "¿Y si se pierde uno?", "equis": false,
      "voz": "Y todo anotado en papelitos. ¿Y si se pierde uno?"},
-    {"tipo": "telefono", "titulo": "Mi Cuaderno Cafetero", "fotos": false,
+    {"tipo": "telefono", "titulo": "Mi Cuaderno Cafetero", "circulos": false,
      "filas": [["Venta de café", "+$9.800.000"], ["Gastos", "-$2.830.000"]],
      "total": {"etiqueta": "GANANCIA REAL", "valor": 6970000},
      "voz": "Con Mi Cuaderno Cafetero sabe cuánto ganó de verdad."},
