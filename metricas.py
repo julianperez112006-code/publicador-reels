@@ -151,6 +151,8 @@ def main():
         db.guardar_metricas(f"{clave}.md", armar_texto(cfg["nombre"], filas, faltan, errores, ahora))
         log(f"[{clave}] {len(filas)} videos guardados en /metricas/{clave}.md "
             f"({len(faltan)} datos faltantes, {len(errores)} errores)")
+        for x in sorted(faltan)[:8]:
+            log(f"[{clave}]   falta: {x[:150]}")
     try:  # estudio de la competencia: si falla, no daña las métricas propias
         import competencia
         competencia.correr(db)

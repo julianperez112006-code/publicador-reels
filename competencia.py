@@ -134,3 +134,5 @@ def correr(db):
                             armar_texto(cfg["nombre"], filas, resumen, errores, ahora, filas_tag))
         log(f"[{clave}] competencia: {len(resumen)} cuentas, {len(filas)} publicaciones, "
             f"{len(filas_tag)} por hashtag, {len(errores)} errores")
+        for e in errores:
+            log(f"[{clave}]   no se pudo: {e}")
