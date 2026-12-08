@@ -204,9 +204,87 @@ def mp3_a_muestras(datos_mp3):
 _sin_voz = []  # si la voz falla una vez por falta de edge-tts, no se reintenta en cada escena
 
 
-def generar_voz(texto, voz, velocidad="+8%"):
-    """Devuelve (muestras, [(inicio, fin, palabra)]) o (None, None) si no hay voz disponible."""
-    if not texto.strip() or _sin_voz:
+# ------------------------------------------------------------------ voz clonada (Chatterbox, licencia MIT)
+# Si existe una grabación de referencia (la baja crear_videos.py desde Dropbox /voz/), la narración sale
+# con esa voz. Corre en la CPU de GitHub Actions (unos 15 s de cálculo por cada segundo de audio).
+# Si algo falla, se usa edge-tts como siempre.
+REFERENCIAS = {}  # {"cafe": "/ruta/ref.wav", "cartas": ...}
+_clon = {}
+
+
+def _modelo_clon():
+    if "m" not in _clon:
+        import torch
+        cargar = torch.load
+        torch.load = lambda *a, **k: cargar(*a, **{**k, "map_location": "cpu"})
+        from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+        _clon["m"] = ChatterboxMultilingualTTS.from_pretrained(device="cpu")
+    return _clon["m"]
+
+
+def _frases(texto, maximo=220):
+    """Corta en frases cortas: el modelo se enreda con textos largos."""
+    import re
+    trozos, actual = [], ""
+    for f in re.split(r"(?<=[.!?¿¡…])\s+", texto.strip()):
+        if actual and len(actual) + len(f) > maximo:
+            trozos.append(actual)
+            actual = f
+        else:
+            actual = f"{actual} {f}".strip()
+    if actual:
+        trozos.append(actual)
+    return trozos
+
+
+def _recortar_silencio(m, umbral=0.01, margen=0.06):
+    fuerte = np.where(np.abs(m) > umbral * max(1e-9, np.abs(m).max()))[0]
+    if not len(fuerte):
+        return m
+    a = max(0, fuerte[0] - int(margen * SR))
+    b = min(len(m), fuerte[-1] + int(margen * SR))
+    return m[a:b]
+
+
+def _voz_clonada(texto, referencia, velocidad):
+    import torch
+    m = _modelo_clon()
+    partes = []
+    for frase in _frases(texto):
+        wav = m.generate(frase, language_id="es", audio_prompt_path=referencia,
+                         exaggeration=0.5, cfg_weight=0.5)
+        x = wav.squeeze().detach().cpu().numpy().astype(np.float64)
+        x = np.interp(np.arange(0, len(x), m.sr / SR), np.arange(len(x)), x)  # 24 kHz -> 44.1 kHz
+        partes += [_recortar_silencio(x), np.zeros(int(0.18 * SR))]
+    muestras = np.concatenate(partes[:-1]) if partes else None
+    try:  # misma velocidad que se le pide a edge-tts ("+8%" -> 1.08x, sin cambiar el tono)
+        factor = 1 + float(str(velocidad).strip().rstrip("%")) / 100
+    except ValueError:
+        factor = 1.0
+    if muestras is not None and abs(factor - 1) > 0.01:
+        crudo = (np.clip(muestras, -1, 1) * 32767).astype(np.int16).tobytes()
+        r = subprocess.run(["ffmpeg", "-v", "error", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-",
+                            "-filter:a", f"atempo={min(2.0, max(0.5, factor)):.3f}",
+                            "-f", "s16le", "-ar", str(SR), "-ac", "1", "-"], input=crudo, capture_output=True, check=True)
+        muestras = np.frombuffer(r.stdout, dtype=np.int16).astype(np.float64) / 32768
+    return muestras
+
+
+def generar_voz(texto, voz, velocidad="+8%", referencia=None):
+    """Devuelve (muestras, [(inicio, fin, palabra)]) o (None, None) si no hay voz disponible.
+    Con 'referencia' (grabación .wav) usa la voz clonada; los tiempos por palabra quedan en None
+    y armar.py los reparte."""
+    if not texto.strip():
+        return None, None
+    if referencia and "falla" not in _clon:
+        try:
+            muestras = _voz_clonada(texto, referencia, velocidad)
+            if muestras is not None and len(muestras):
+                return muestras, None
+        except Exception as e:
+            _clon["falla"] = True  # no se reintenta en cada escena; esta ejecución sigue con edge-tts
+            print(f"  (voz clonada falló, sigo con edge-tts: {type(e).__name__}: {str(e)[:160]})", flush=True)
+    if _sin_voz:
         return None, None
     try:
         audio, palabras = asyncio.run(_voz_async(texto, voz, velocidad))

@@ -12,6 +12,10 @@ on:
         description: "Prueba: arma los ejemplos y los deja en /<marca>/pruebas (no se publican)"
         type: boolean
         default: false
+      voz_prueba:
+        description: "Prueba: ruta en Dropbox de una grabación para clonar (si /voz está vacía)"
+        type: string
+        default: ""
 
 concurrency:
   group: crear-videos
@@ -24,17 +28,32 @@ permissions:
 jobs:
   crear:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.11"   # la voz clonada (chatterbox-tts) aún no instala en 3.12
 
       - name: Instalar herramientas (ffmpeg, Pillow, numpy, voz)
         run: |
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           python -m pip install --quiet --disable-pip-version-check pillow numpy edge-tts
+
+      # Guarda entre ejecuciones lo que se baja para la voz clonada (~3 GB), así instala más rápido.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.cache/huggingface
+          key: voz-clonada-v1
+
+      - name: Instalar voz clonada (Chatterbox; se usa si hay grabación en Dropbox /voz)
+        continue-on-error: true   # si falla, los videos salen con la voz de siempre (edge-tts)
+        run: |
+          python -m pip install --quiet --disable-pip-version-check torch==2.6.0 torchaudio==2.6.0 \
+            --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --quiet --disable-pip-version-check chatterbox-tts
 
       - name: Bajar la letra Poppins (licencia libre OFL)
         run: |
@@ -49,6 +68,7 @@ jobs:
         env:
           PYTHONUNBUFFERED: "1"
           MODO_PRUEBA: ${{ inputs.prueba }}
+          VOZ_REFERENCIA_PRUEBA: ${{ inputs.voz_prueba }}
           DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
           DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}

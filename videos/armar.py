@@ -38,6 +38,8 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
     tema = TEMAS[clave_marca]
     voz_tts = guion.get("voz_tts") or tema["voz"]
     velocidad = guion.get("velocidad", "+8%")
+    # voz clonada de Julian si hay grabación en Dropbox /voz/ (el guion puede apagarla con "voz_clonada": false)
+    referencia = motor.REFERENCIAS.get(clave_marca) if guion.get("voz_clonada", True) else None
     destacadas = {p.upper() for p in guion.get("destacar", [])}
     tmp = carpeta_tmp or tempfile.mkdtemp(prefix="video-")
 
@@ -58,13 +60,17 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
     escenas, inicio, palabras, trozos_voz, con_voz = [], 0.0, [], [], False
     for e in guion["escenas"]:
         texto_voz = (e.get("voz") or "").strip()
-        muestras, tiempos = motor.generar_voz(texto_voz, voz_tts, velocidad) if texto_voz else (None, None)
+        muestras, tiempos = motor.generar_voz(texto_voz, voz_tts, velocidad, referencia) if texto_voz else (None, None)
         if muestras is not None:
             con_voz = True
             dur = len(muestras) / SR + 0.3
-            if not tiempos:  # la voz salió pero sin tiempos por palabra: se reparten
-                paso = (dur - 0.3) / max(1, len(texto_voz.split()))
-                tiempos = [(i * paso, (i + 1) * paso, p) for i, p in enumerate(texto_voz.split())]
+            if not tiempos:  # la voz salió sin tiempos por palabra (voz clonada): se reparten según lo largo
+                ps = texto_voz.split()  # de cada palabra, con una pausa extra tras . , ? !
+                pesos = [len(p) + 2 + (4 if p[-1] in ".,?!…:;" else 0) for p in ps]
+                escala, t, tiempos = (dur - 0.3) / max(1, sum(pesos)), 0.0, []
+                for p, w in zip(ps, pesos):
+                    tiempos.append((t, t + w * escala, p))
+                    t += w * escala
         else:
             tiempos = motor.tiempos_sin_voz(texto_voz)
             dur = (tiempos[-1][1] + 0.5) if tiempos else 2.0
