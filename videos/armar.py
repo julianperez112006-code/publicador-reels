@@ -45,7 +45,7 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
     pedidas = [(i, p) for i, e in enumerate(guion["escenas"]) for p in (e["fotos"] if isinstance(e.get("fotos"), list) else [])][:MAXIMO_FOTOS_GUION]
     semilla = int(hashlib.sha1(str(guion.get("fecha", "")).encode()).hexdigest()[:6], 16) % 100000
     fotos_ok = imagenes.varias([p for _, p in pedidas], clave_marca, guion.get("estilo", ""),
-                               guion.get("personajes"), semilla)
+                               guion.get("personajes"), semilla, guion.get("visual", "real"))
     fotos_escena = {}
     for (i, _), img in zip(pedidas, fotos_ok):
         if img is not None:
