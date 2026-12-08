@@ -19,9 +19,10 @@ TOP = 20
 
 
 def leer_lista():
-    cuentas, actual = {k: [] for k in MARCAS}, None
+    """Devuelve {marca: [cuentas]} y {marca: [hashtags]} (líneas 'tag:palabra')."""
+    cuentas, tags, actual = {k: [] for k in MARCAS}, {k: [] for k in MARCAS}, None
     if not os.path.exists(ARCHIVO):
-        return cuentas
+        return cuentas, tags
     for linea in open(ARCHIVO, encoding="utf-8"):
         linea = linea.strip()
         if not linea or linea.startswith("#"):
@@ -30,8 +31,29 @@ def leer_lista():
             actual = linea[1:-1].strip().lower()
             continue
         if actual in cuentas:
-            cuentas[actual].append(linea.lstrip("@").split("/")[-1].split("?")[0])
-    return cuentas
+            if linea.lower().startswith("tag:"):
+                tags[actual].append(linea[4:].strip().lstrip("#").replace(" ", "").lower())
+            else:
+                cuentas[actual].append(linea.lstrip("@").split("/")[-1].split("?")[0])
+    return cuentas, tags
+
+
+def por_hashtag(cfg, token, tag):
+    """Publicaciones top de un hashtag (Instagram permite 30 hashtags distintos por semana)."""
+    r = meta._llamar("GET", "ig_hashtag_search", token, params={"user_id": cfg["ig_id"], "q": tag})
+    ids = [d["id"] for d in r.get("data", [])]
+    if not ids:
+        return []
+    r = meta._llamar("GET", f"{ids[0]}/top_media", token, params={
+        "user_id": cfg["ig_id"], "limit": 25,
+        "fields": "caption,like_count,comments_count,timestamp,media_type,permalink"})
+    filas = []
+    for m in r.get("data", []):
+        likes, coment = m.get("like_count") or 0, m.get("comments_count") or 0
+        filas.append({"tag": tag, "tipo": m.get("media_type") or "-", "fecha": (m.get("timestamp") or "")[:10],
+                      "likes": likes, "coment": coment, "puntaje": likes + 3 * coment,
+                      "gancho": _gancho(m.get("caption")), "link": m.get("permalink") or ""})
+    return filas
 
 
 def _gancho(texto):
@@ -57,7 +79,7 @@ def estudiar(cfg, token, usuario):
     return seguidores, filas
 
 
-def armar_texto(nombre, filas, resumen, errores, ahora):
+def armar_texto(nombre, filas, resumen, errores, ahora, filas_tag=()):
     l = [f"# Competencia en Instagram — {nombre}",
          f"Actualizado: {ahora.astimezone(ZONA_COLOMBIA):%Y-%m-%d %H:%M} (hora Colombia).",
          "Puntaje = (me gusta + 3 x comentarios) por cada 1.000 seguidores. Más alto = le funcionó mejor a esa cuenta.",
@@ -70,8 +92,19 @@ def armar_texto(nombre, filas, resumen, errores, ahora):
     for f in sorted(filas, key=lambda f: f["puntaje"], reverse=True)[:TOP]:
         l.append(f"| {f['puntaje']} | {f['cuenta']} | {f['tipo']} | {f['fecha']} | {f['likes']} | {f['coment']} | "
                  f"{f['gancho']} | {f['link']} |")
+    if filas_tag:
+        l += ["", f"## Lo que más pega por hashtag (top {TOP})", "Puntaje = me gusta + 3 x comentarios.", "",
+              "| Puntaje | Hashtag | Tipo | Fecha | Me gusta | Coment. | Gancho (primeras líneas) | Link |",
+              "|---|---|---|---|---|---|---|---|"]
+        vistos, unicas = set(), []
+        for f in sorted(filas_tag, key=lambda f: f["puntaje"], reverse=True):
+            if f["link"] not in vistos:  # el mismo video puede salir en varios hashtags
+                vistos.add(f["link"]); unicas.append(f)
+        for f in unicas[:TOP]:
+            l.append(f"| {f['puntaje']} | #{f['tag']} | {f['tipo']} | {f['fecha']} | {f['likes']} | {f['coment']} | "
+                     f"{f['gancho']} | {f['link']} |")
     if errores:
-        l += ["", "## Cuentas que no se pudieron leer",
+        l += ["", "## Cuentas o hashtags que no se pudieron leer",
               "Casi siempre: la cuenta es personal (no de negocio/creador) o el nombre está mal escrito."]
         l += [f"- {e}" for e in errores]
     return "﻿" + "\n".join(l) + "\n"
@@ -79,7 +112,7 @@ def armar_texto(nombre, filas, resumen, errores, ahora):
 
 def correr(db):
     ahora = datetime.now(timezone.utc)
-    lista = leer_lista()
+    lista, tags = leer_lista()
     for clave, cfg in MARCAS.items():
         token = os.environ.get(cfg["token_env"])
         if not token:
@@ -91,5 +124,13 @@ def correr(db):
                 resumen.append((usuario, seg)); filas += f
             except ErrorApi as e:
                 errores.append(f"{usuario}: {str(e)[:160]}")
-        db.guardar_metricas(f"competencia-{clave}.md", armar_texto(cfg["nombre"], filas, resumen, errores, ahora))
-        log(f"[{clave}] competencia: {len(resumen)} cuentas, {len(filas)} publicaciones, {len(errores)} errores")
+        filas_tag = []
+        for tag in tags.get(clave, []):
+            try:
+                filas_tag += por_hashtag(cfg, token, tag)
+            except ErrorApi as e:
+                errores.append(f"#{tag}: {str(e)[:160]}")
+        db.guardar_metricas(f"competencia-{clave}.md",
+                            armar_texto(cfg["nombre"], filas, resumen, errores, ahora, filas_tag))
+        log(f"[{clave}] competencia: {len(resumen)} cuentas, {len(filas)} publicaciones, "
+            f"{len(filas_tag)} por hashtag, {len(errores)} errores")
