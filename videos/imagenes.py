@@ -1,5 +1,5 @@
 """Imágenes de fondo con IA (Cloudflare Workers AI, modelo FLUX.1 Schnell: gratis hasta
-10.000 "neuronas" al día, unas 170 imágenes). Si no hay llaves o falla, devuelve None y el
+10.000 "neuronas" al día, unas 100 imágenes con 8 pasos). Si no hay llaves o falla, devuelve None y el
 video sale con el fondo de color de siempre.
 
 Secretos en GitHub: CLOUDFLARE_ACCOUNT_ID y CLOUDFLARE_API_TOKEN.
@@ -18,13 +18,19 @@ from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 
 MODELO = "@cf/black-forest-labs/flux-1-schnell"
-MAXIMO_POR_EJECUCION = int(os.environ.get("MAXIMO_IMAGENES", "150"))  # cuida el cupo gratis diario
+MAXIMO_POR_EJECUCION = int(os.environ.get("MAXIMO_IMAGENES", "100"))  # con 8 pasos el cupo gratis da ~100 al día
+PASOS = 8  # máximo del modelo: más detalle y realismo
 
+# "real" (por defecto): foto realista tipo cine. "3d": muñecos 3D tipo caricatura.
 ESTILO = {
-    "cartas": ("stylized 3D animated cartoon, smooth matte clay-like characters with simple friendly faces, "
-               "warm cozy Colombian restaurant, soft cinematic lighting, vibrant warm colors"),
-    "cafe": ("stylized 3D animated cartoon, smooth matte clay-like characters with simple friendly faces, "
-             "green Colombian coffee farm in the mountains, soft morning light, vibrant natural colors"),
+    ("cartas", "real"): ("photorealistic cinematic photograph, real people, Colombian restaurant, shot on 35mm lens, "
+                         "shallow depth of field, natural warm lighting, film grain, highly detailed, authentic"),
+    ("cafe", "real"): ("photorealistic cinematic photograph, real people, Colombian coffee farm in the Andes mountains, "
+                       "shot on 35mm lens, shallow depth of field, golden hour light, film grain, highly detailed, authentic"),
+    ("cartas", "3d"): ("stylized 3D animated cartoon, smooth matte clay-like characters with simple friendly faces, "
+                       "warm cozy Colombian restaurant, soft cinematic lighting, vibrant warm colors"),
+    ("cafe", "3d"): ("stylized 3D animated cartoon, smooth matte clay-like characters with simple friendly faces, "
+                     "green Colombian coffee farm in the mountains, soft morning light, vibrant natural colors"),
 }
 SIEMPRE = "centered composition, main subject in the middle, no text, no letters, no words, no watermark, no logo"
 
@@ -43,7 +49,7 @@ def _pedir(prompt, semilla):
     url = f"https://api.cloudflare.com/client/v4/accounts/{cuenta}/ai/run/{MODELO}"
     # Este modelo solo acepta "prompt" y "steps" (no "seed"): la semilla va dentro del texto
     # para que dos tomas iguales no salgan idénticas.
-    cuerpo = json.dumps({"prompt": f"{prompt[:1990]} #{semilla}", "steps": 4}).encode("utf-8")
+    cuerpo = json.dumps({"prompt": f"{prompt[:1990]} #{semilla}", "steps": PASOS}).encode("utf-8")
     req = urllib.request.Request(url, data=cuerpo, method="POST", headers={
         "Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"].strip(),
         "Content-Type": "application/json"})
@@ -93,11 +99,11 @@ def una(prompt, semilla):
     return None
 
 
-def varias(prompts, clave_marca, estilo_extra="", personajes=None, semilla_base=7):
+def varias(prompts, clave_marca, estilo_extra="", personajes=None, semilla_base=7, visual="real"):
     """Genera varias en paralelo. prompts: lista de textos (pueden usar {nombre} de 'personajes').
     Devuelve lista del mismo largo con PIL o None."""
     personajes = personajes or {}
-    estilo = ", ".join(x for x in (ESTILO.get(clave_marca, ""), estilo_extra) if x)
+    estilo = ", ".join(x for x in (ESTILO.get((clave_marca, visual), ESTILO[(clave_marca, "real")]), estilo_extra) if x)
 
     def completo(p):
         try:

@@ -35,15 +35,27 @@ Si la voz no responde, el video sale igual con subtítulos y música, y llega un
 
 ## Fotos de fondo con IA (gratis con Cloudflare)
 Cualquier escena puede llevar `"fotos": ["descripción en inglés", ...]`. El sistema las crea con
-FLUX.1 Schnell en Cloudflare (gratis hasta ~150 imágenes al día) y cambia de toma cada ~1,4 s con
+FLUX.1 Schnell en Cloudflare (gratis hasta ~100 imágenes al día) y cambia de toma cada ~1,4 s con
 zoom y paneo (de cada foto saca una toma abierta y un primer plano).
 - `personajes` (en el guion): `{"cliente": "a Colombian man ... green t-shirt"}` y en las fotos se usa `{cliente}`,
   para que el personaje se parezca en todas. Describirlo siempre igual y con detalle.
-- `estilo` (opcional, en el guion): se suma al estilo de la marca (3D tipo caricatura).
+- `visual` (en el guion): `"real"` (por defecto, foto realista tipo cine) o `"3d"` (muñecos tipo caricatura).
+- `estilo` (opcional, en el guion): se suma al estilo de la marca.
 - Las descripciones van **en inglés** y **sin textos** dentro de la imagen (los textos los pone el video).
 - Una foto por cada 1,5 a 3 segundos de voz. Máximo 45 fotos por guion.
 - Si Cloudflare falla o se acaba el cupo, el video sale igual con fondo de color y llega una Issue.
 - Secretos en GitHub: `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN`.
+
+## El gancho (lo más importante)
+Los primeros 2 segundos deciden si la gente se queda. La primera escena debe usar una de estas fórmulas:
+- **Historia con consecuencia:** "Este cliente esperó 30 minutos... y lo que hizo después le costó caro al restaurante."
+- **Error que duele:** "Si su carta todavía es un PDF, está perdiendo clientes y no lo sabe."
+- **Número + promesa:** "3 errores que hacen que los clientes no vuelvan a su restaurante."
+- **POV / identificación:** "POV: es dueño de restaurante y un cliente le pregunta ¿y eso qué trae?"
+- **Pregunta incómoda:** "¿Cuánto le dejó la cosecha... de verdad?"
+- **Contraste:** "Mismo restaurante, mismo menú. Uno vende el doble. La diferencia: esto."
+Reglas: abrir con la tensión (nunca con "hola" ni con el nombre de la marca), dejar algo sin resolver para
+que esperen el final, y que la primera foto muestre el problema (cara de rabia, mesa vacía, reloj).
 
 ## Plantillas (`tipo`)
 | tipo | Para qué | Campos |
