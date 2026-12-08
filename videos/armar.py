@@ -1,4 +1,5 @@
 """Convierte un guion (dict, ver GUIONES.md) en un .mp4 vertical con voz, música y subtítulos."""
+import hashlib
 import os
 import subprocess
 import tempfile
@@ -6,11 +7,14 @@ import tempfile
 import numpy as np
 from PIL import ImageDraw
 
+import imagenes
 import motor
 from motor import FPS, H, SR, TEMAS, W, hexc
 from plantillas import PLANTILLAS
 
 DURACION_MAXIMA = 90  # segundos; los Reels cortos funcionan mejor
+SEGUNDOS_POR_CORTE = 1.4  # con fotos: cambio de toma cada ~1,4 s
+MAXIMO_FOTOS_GUION = 45
 
 
 class ErrorGuion(ValueError):
@@ -37,6 +41,19 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
     destacadas = {p.upper() for p in guion.get("destacar", [])}
     tmp = carpeta_tmp or tempfile.mkdtemp(prefix="video-")
 
+    # 0) Fotos de fondo con IA (todas de una vez, en paralelo)
+    pedidas = [(i, p) for i, e in enumerate(guion["escenas"]) for p in (e.get("fotos") or [])][:MAXIMO_FOTOS_GUION]
+    semilla = int(hashlib.sha1(str(guion.get("fecha", "")).encode()).hexdigest()[:6], 16) % 100000
+    fotos_ok = imagenes.varias([p for _, p in pedidas], clave_marca, guion.get("estilo", ""),
+                               guion.get("personajes"), semilla)
+    fotos_escena = {}
+    for (i, _), img in zip(pedidas, fotos_ok):
+        if img is not None:
+            fotos_escena.setdefault(i, []).append(img)
+    total_fotos = sum(len(v) for v in fotos_escena.values())
+    if pedidas:
+        print(f"  fotos: {total_fotos} de {len(pedidas)}", flush=True)
+
     # 1) Voz y duración de cada escena
     escenas, inicio, palabras, trozos_voz, con_voz = [], 0.0, [], [], False
     for e in guion["escenas"]:
@@ -55,8 +72,12 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
         trozos_voz.append((inicio, muestras))
         palabras += [(inicio + a, inicio + b, p) for a, b, p in tiempos]
         dibujar, ev, golpes, sacudidas = PLANTILLAS[e["tipo"]](e, dur, tema)
+        fotos = fotos_escena.get(len(escenas), [])
+        cortes = max(len(fotos), round(dur / SEGUNDOS_POR_CORTE)) if fotos else 0
+        if cortes > 1:
+            golpes = golpes + [k * dur / cortes for k in range(1, cortes)]
         escenas.append({"inicio": inicio, "dur": dur, "dibujar": dibujar, "ev": ev,
-                        "golpes": golpes, "sacudidas": sacudidas})
+                        "golpes": golpes, "sacudidas": sacudidas, "fotos": fotos, "cortes": cortes})
         inicio += dur
     total = inicio
     faltantes = [i for i, (o, m) in enumerate(trozos_voz, 1) if m is None and (guion["escenas"][i - 1].get("voz") or "").strip()]
@@ -82,7 +103,15 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
     def fotograma(t):
         idx = max(i for i, s in enumerate(escenas) if s["inicio"] <= t + 1e-6)
         s = escenas[idx]
-        img = fondo.copy()
+        tl = t - s["inicio"]
+        if s["fotos"]:
+            largo = s["dur"] / s["cortes"]
+            k = min(s["cortes"] - 1, int(tl / largo))
+            n = len(s["fotos"])
+            variante = "abierta" if (k // n) % 2 == 0 else "cerca"
+            img = motor.fondo_foto(s["fotos"][k % n], (tl - k * largo) / largo, variante, 1 if (k + idx) % 2 else -1)
+        else:
+            img = fondo.copy()
         d = ImageDraw.Draw(img)
         s["dibujar"](img, d, t - s["inicio"])
         motor.dibujar_subtitulos(d, t, grupos, destacadas)
@@ -131,7 +160,7 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", temporal],
                    check=True)
     os.replace(temporal, salida)
-    return {"segundos": round(total, 1), "con_voz": con_voz}
+    return {"segundos": round(total, 1), "con_voz": con_voz, "fotos": total_fotos, "fotos_pedidas": len(pedidas)}
 
 
 if __name__ == "__main__":

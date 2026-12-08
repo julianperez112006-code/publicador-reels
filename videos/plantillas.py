@@ -341,7 +341,40 @@ def cta(datos, dur, tema):
     return dibujar, [(0.0, "golpe"), (0.6, "ding")], [0.0, 0.6], [0.0]
 
 
+# ------------------------------------------------------------------ escena con fotos (historias)
+def escena(datos, dur, tema):
+    """Solo la(s) foto(s) de fondo + textos opcionales. Ideal para contar historias.
+    arriba: texto grande arriba | centro: texto grande al medio |
+    marcador: {"texto": "ESPERANDO", "desde": "00:00", "hasta": "30:05"} contador arriba."""
+    ac, cl, roj = _col(tema, "acento"), _col(tema, "acento2"), _col(tema, "rojo")
+    marc = datos.get("marcador")
+
+    def seg(s, defecto):
+        try:
+            m, x = [int(v) for v in str(s).split(":")]
+            return m * 60 + x
+        except ValueError:
+            return defecto
+
+    def dibujar(img, d, t):
+        if marc:
+            a, b = seg(marc.get("desde", "00:00"), 0), seg(marc.get("hasta", "30:05"), 1805)
+            v = a + (b - a) * suave(avance(t, 0.1, max(0.5, dur * 0.8)))
+            k = pop(t, 0.0, 0.25)
+            if k:
+                d.rounded_rectangle((W / 2 - 250, 230, W / 2 + 250, 420), radius=30, fill=(25, 22, 22), outline=roj, width=7)
+                d.text((W / 2, 275), marc.get("texto", "ESPERANDO"), font=F(40), fill=(200, 195, 190), anchor="mm")
+                d.text((W / 2, 360), f"{int(v) // 60:02d}:{int(v) % 60:02d}", font=F(110), fill=roj, anchor="mm")
+        _texto_grande(d, W / 2, 560 if marc else 330, datos.get("arriba", ""), 96, cl, pop(t, 0.15), 11)
+        _texto_grande(d, W / 2, 900, datos.get("centro", ""), 130, ac, pop(t, 0.35), 13)
+    ev = [(0.15, "pop")] if datos.get("arriba") else []
+    if marc:
+        ev += [(0.1 + i * 0.12, "tic") for i in range(int(dur * 0.8 / 0.12))]
+    return dibujar, ev, [0.35] if datos.get("centro") else [], []
+
+
 PLANTILLAS = {
+    "escena": escena,
     "gancho": gancho, "numero": numero, "burbuja": burbuja, "lista": lista, "punto": punto,
     "telefono": telefono, "precio": precio, "chulos": chulos, "texto": texto, "cta": cta,
 }

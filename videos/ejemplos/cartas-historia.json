@@ -1,0 +1,40 @@
+{
+  "fecha": "2026-12-08 17:00",
+  "copy": "¡Media hora esperando la carta! 😤 Etiquete al amigo que le ha pasado.\n\nCon una carta digital con QR el cliente ve fotos y precios y pide sin esperar a nadie. Escríbame y le muestro cómo quedaría la de su restaurante.\n\n#restaurantes #cartadigital #menuqr #colombia",
+  "destacar": ["MEDIA", "HORA", "QR"],
+  "personajes": {
+    "cliente": "a hungry Colombian man in his thirties with short black hair, a mustache and a green t-shirt",
+    "mesero": "a skinny young waiter with a white shirt, black vest and black bow tie",
+    "dueno": "a chubby restaurant owner in his fifties with a white apron and grey hair"
+  },
+  "escenas": [
+    {"tipo": "escena", "marcador": {"texto": "ESPERANDO", "desde": "00:00", "hasta": "30:05"},
+     "fotos": ["{cliente} sitting alone at a restaurant table, raising his hand to call the waiter",
+               "close-up of {cliente} looking at his wristwatch, impatient",
+               "{mesero} walking right past a table carrying a tray, ignoring the customer"],
+     "voz": "Llevo media hora en este restaurante y nadie me ha traído la carta."},
+    {"tipo": "escena", "arriba": "¡Ya se la traigo!",
+     "fotos": ["{mesero} smiling and giving a thumbs up while walking away fast",
+               "{cliente} resting his face on his hand, bored and annoyed, empty table"],
+     "voz": "El mesero dijo: ya se la traigo. Nunca volvió."},
+    {"tipo": "escena", "centro": "¿Le ha pasado?",
+     "fotos": ["{cliente} standing up angry and leaving the restaurant through the door",
+               "{dueno} looking worried at an empty restaurant with empty tables"],
+     "voz": "Y así se van los clientes. Y el dueño ni se entera por qué."},
+    {"tipo": "escena", "arriba": "La solución:",
+     "fotos": ["close-up of a small black table stand with a QR code on a restaurant table",
+               "{cliente} scanning a QR code on the table with his smartphone, surprised and happy"],
+     "voz": "La solución: una carta digital con QR en cada mesa."},
+    {"tipo": "telefono", "titulo": "La Fonda del Pueblo", "boton": "Pedir por WhatsApp",
+     "fotos": ["blurred background of a cozy Colombian restaurant at night with warm lamps"],
+     "filas": [["Bandeja paisa", "$28.000"], ["Sancocho de gallina", "$22.000"], ["Trucha al ajillo", "$30.000"], ["Jugo natural", "$6.000"]],
+     "voz": "El cliente ve fotos, precios, y pide por WhatsApp sin esperar a nadie."},
+    {"tipo": "escena", "arriba": "Cliente feliz",
+     "fotos": ["{mesero} serving a big plate of Colombian food to {cliente}, who smiles widely",
+               "{dueno} smiling with arms crossed in a full busy restaurant"],
+     "voz": "Cliente feliz, mesero sin afán, y el dueño vendiendo más."},
+    {"tipo": "cta", "qr": true, "grande": "¿Quiere la suya?", "boton": "Escríbame por WhatsApp",
+     "abajo": "Link en el perfil", "marca": "Julián | Cartas Digitales",
+     "voz": "¿Quiere la suya? Escríbame por WhatsApp. El link está en el perfil."}
+  ]
+}

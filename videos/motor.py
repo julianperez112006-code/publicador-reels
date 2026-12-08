@@ -300,6 +300,51 @@ def degradado(arriba, abajo):
     return Image.fromarray(np.repeat(arr, W, axis=1).astype(np.uint8))
 
 
+# ------------------------------------------------------------------ fondos con foto (Ken Burns)
+LADO = 2208  # la foto cuadrada se agranda a esto: deja espacio para zoom y paneo en 1080x1920
+_prep = {}
+_mascara = None
+
+
+def preparar_foto(img):
+    k = id(img)
+    if k not in _prep:
+        _prep[k] = img.resize((LADO, LADO), Image.LANCZOS)
+    return _prep[k]
+
+
+def _mascara_oscura():
+    """Oscurece arriba y abajo para que se lean los textos y subtítulos."""
+    global _mascara
+    if _mascara is None:
+        y = np.arange(H)[:, None]
+        a = np.zeros((H, 1))
+        a = np.where(y < 380, 150 * (1 - y / 380), a)
+        a = np.where(y > 1100, 210 * np.clip((y - 1100) / 520, 0, 1), a)
+        a = np.maximum(a, 45)
+        _mascara = Image.fromarray(np.repeat(a, W, axis=1).astype(np.uint8), "L")
+    return _mascara
+
+
+def fondo_foto(img, x, variante, sentido):
+    """x: 0..1 avance dentro del corte. variante: 'abierta' (paneo) o 'cerca' (primer plano)."""
+    src = preparar_foto(img)
+    x = max(0.0, min(1.0, x))
+    if variante == "cerca":
+        z = 1.45 + 0.12 * x
+        cx = LADO / 2 + sentido * 60 * (x - 0.5)
+        cy = LADO / 2 - 140
+    else:
+        z = 1.0 + 0.08 * x
+        cx = LADO / 2 + sentido * 300 * (x - 0.5)
+        cy = LADO / 2
+    w, h = 1242 / z, 2208 / z  # ventana 9:16 dentro de la foto de 2208x2208
+    x0 = max(0, min(LADO - w, cx - w / 2)); y0 = max(0, min(LADO - h, cy - h / 2))
+    out = src.crop((int(x0), int(y0), int(x0 + w), int(y0 + h))).resize((W, H), Image.BILINEAR)
+    out.paste((0, 0, 0), (0, 0, W, H), _mascara_oscura())
+    return out
+
+
 # ------------------------------------------------------------------ sonido
 def efectos(segundos, eventos):
     n = int(segundos * SR); sal = np.zeros(n); rng = np.random.default_rng(3)

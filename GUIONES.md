@@ -33,9 +33,22 @@ Si la voz no responde, el video sale igual con subtítulos y música, y llega un
 - Cada escena dura lo que dura su `voz` (mínimo 1,8 s; cámbialo con `"min": 3`). Máximo total: 90 s.
   Lo ideal: **20 a 35 segundos** y la primera escena con el gancho más fuerte.
 
+## Fotos de fondo con IA (gratis con Cloudflare)
+Cualquier escena puede llevar `"fotos": ["descripción en inglés", ...]`. El sistema las crea con
+FLUX.1 Schnell en Cloudflare (gratis hasta ~150 imágenes al día) y cambia de toma cada ~1,4 s con
+zoom y paneo (de cada foto saca una toma abierta y un primer plano).
+- `personajes` (en el guion): `{"cliente": "a Colombian man ... green t-shirt"}` y en las fotos se usa `{cliente}`,
+  para que el personaje se parezca en todas. Describirlo siempre igual y con detalle.
+- `estilo` (opcional, en el guion): se suma al estilo de la marca (3D tipo caricatura).
+- Las descripciones van **en inglés** y **sin textos** dentro de la imagen (los textos los pone el video).
+- Una foto por cada 1,5 a 3 segundos de voz. Máximo 45 fotos por guion.
+- Si Cloudflare falla o se acaba el cupo, el video sale igual con fondo de color y llega una Issue.
+- Secretos en GitHub: `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN`.
+
 ## Plantillas (`tipo`)
 | tipo | Para qué | Campos |
 |---|---|---|
+| `escena` | Historias con fotos de fondo | `fotos`, `arriba`, `centro`, `marcador` {`texto`, `desde`, `hasta`} |
 | `gancho` | Abrir con algo grande | `arriba`, `grande`, `abajo` |
 | `numero` | "3 errores…" | `numero`, `palabra`, `abajo` |
 | `burbuja` | Lo que dice alguien | `quien`, `texto`, `nota` |

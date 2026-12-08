@@ -87,6 +87,11 @@ def procesar(db, clave, entrada):
         db.mover(ruta, f"{carpeta}/hechos/{nombre}")
         log(f"[{clave}] {nombre}: listo en la cola como {final} ({info['segundos']} s, "
             f"{'con voz' if info['con_voz'] else 'SIN voz'}), sale el {fecha:%Y-%m-%d %H:%M}.")
+        if info.get("fotos_pedidas") and not info.get("fotos"):
+            abrir_issue(f"Video sin imágenes ({clave})",
+                        f"El video {final} salió con fondo de color porque Cloudflare no entregó las imágenes "
+                        "(revisa los secretos CLOUDFLARE_ACCOUNT_ID y CLOUDFLARE_API_TOKEN, o el cupo gratis del día).",
+                        prefijo_dedup=f"Video sin imágenes ({clave})")
         if not info["con_voz"]:
             abrir_issue(f"Video sin voz ({clave})",
                         f"El video {final} se creó sin narración porque la voz (edge-tts) no respondió. "
@@ -120,7 +125,7 @@ def prueba(db):
             with open(salida, "rb") as f:
                 final = db.subir_a_cola(clave, nombre_seguro(archivo) + ".mp4", f.read(), carpeta="pruebas")
         log(f"[prueba] {archivo} -> /{clave}/pruebas/{final} ({info['segundos']} s, "
-            f"{'CON voz' if info['con_voz'] else 'SIN voz'})")
+            f"{'CON voz' if info['con_voz'] else 'SIN voz'}, fotos {info['fotos']}/{info['fotos_pedidas']})")
 
 
 def main():
