@@ -12,6 +12,10 @@ on:
         description: "Prueba: arma los ejemplos y los deja en /<marca>/pruebas (no se publican)"
         type: boolean
         default: false
+      guiones:
+        description: "Prueba: rutas de guiones en Dropbox separadas por coma (vacío = ejemplos)"
+        type: string
+        default: ""
       voz_prueba:
         description: "Prueba: ruta en Dropbox de una grabación para clonar (si /voz está vacía)"
         type: string
@@ -69,6 +73,7 @@ jobs:
           PYTHONUNBUFFERED: "1"
           MODO_PRUEBA: ${{ inputs.prueba }}
           VOZ_REFERENCIA_PRUEBA: ${{ inputs.voz_prueba }}
+          GUIONES_PRUEBA: ${{ inputs.guiones }}
           DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
           DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}

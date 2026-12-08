@@ -160,11 +160,15 @@ def preparar_voz_clonada(db):
 def prueba(db):
     """Arma los guiones de videos/ejemplos/ y los deja en /<marca>/pruebas/ (NO se publican)."""
     carpeta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "videos", "ejemplos")
-    for archivo in sorted(os.listdir(carpeta)):
+    # input "guiones" del workflow: rutas de Dropbox separadas por coma (p. ej. /cartas/guiones/hechos/x.json)
+    rutas = [r.strip() for r in os.environ.get("GUIONES_PRUEBA", "").split(",") if r.strip()]
+    lista = rutas or [os.path.join(carpeta, a) for a in sorted(os.listdir(carpeta)) if a.endswith(".json")]
+    for ruta in lista:
+        archivo = os.path.basename(ruta)
         if not archivo.endswith(".json"):
             continue
-        clave = "cafe" if archivo.startswith("cafe") else "cartas"
-        guion = json.load(open(os.path.join(carpeta, archivo), encoding="utf-8"))
+        clave = "cartas" if "cartas" in ruta else "cafe"
+        guion = leer_guion(db.descargar(ruta))[0] if rutas else json.load(open(ruta, encoding="utf-8"))
         with tempfile.TemporaryDirectory(prefix="video-") as tmp:
             salida = os.path.join(tmp, "final.mp4")
             log(f"[prueba] Armando {archivo} ...")
