@@ -5,5 +5,13 @@
 
 [cartas]
 anomalia.business
+qamarero
+lastapp
+thefork_es
+covermanager
 
 [cafe]
+juanvaldezcafe
+federaciondecafeteros
+cafedecolombia
+cenicafe
