@@ -11,6 +11,7 @@ Formato de los guiones: GUIONES.md. No publica nada por sí mismo.
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -19,12 +20,13 @@ from datetime import datetime
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "videos"))
 
+import motor  # noqa: E402
 from armar import ErrorGuion, armar_video  # noqa: E402
 from comun import MARCAS, ZONA_COLOMBIA, ErrorRed, abrir_issue, limpio, log  # noqa: E402
 from dropbox_api import Dropbox, ErrorDropbox  # noqa: E402
 from publicar import LIMITE_COPY_IG, interpretar_fecha  # noqa: E402
 
-MINUTOS_MAXIMOS = 30   # no empezar guiones nuevos pasado este tiempo (el resto sale en la próxima ejecución)
+MINUTOS_MAXIMOS = 50   # no empezar guiones nuevos pasado este tiempo (el resto sale en la próxima ejecución)
 LINEAS_REGISTRO = 120
 INICIO = time.time()
 
@@ -133,14 +135,63 @@ def prueba_estilos(db, nombres):
                 f"fotos {info['fotos']}/{info['fotos_pedidas']})")
 
 
+AUDIO = (".wav", ".mp3", ".m4a", ".ogg", ".opus", ".aac", ".mp4", ".webm")
+
+
+def preparar_voz_clonada(db):
+    """Si hay una grabación en Dropbox /voz/, la narración sale con esa voz (Chatterbox).
+    /voz/cafe.* o /voz/cartas.* = solo esa marca; cualquier otro audio = las dos marcas.
+    Para volver a la voz de antes, basta con quitar los audios de /voz/."""
+    try:
+        audios = [e for e in db.listar("/voz") if e["name"].lower().endswith(AUDIO)]
+    except ErrorDropbox as e:
+        if "not_found" not in str(e):
+            log(f"No pude revisar /voz: {limpio(e)}")
+        audios = []
+    if not audios and os.environ.get("VOZ_REFERENCIA_PRUEBA"):  # solo para probar (input del workflow)
+        ruta = os.environ["VOZ_REFERENCIA_PRUEBA"]
+        audios = [{"name": os.path.basename(ruta), "path_lower": ruta.lower()}]
+    if not audios:
+        return
+    tmp = tempfile.mkdtemp(prefix="voz-")
+    general = None
+    for e in sorted(audios, key=lambda e: e["name"]):
+        base = os.path.splitext(e["name"])[0].lower()
+        destino = os.path.join(tmp, f"{nombre_seguro(base)}.wav")
+        try:
+            crudo = os.path.join(tmp, "crudo" + os.path.splitext(e["name"])[1].lower())
+            with open(crudo, "wb") as f:
+                f.write(db.descargar(e["path_lower"]))
+            # 24 kHz mono, máximo 20 s, sin silencios al inicio
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", crudo, "-af",
+                            "silenceremove=start_periods=1:start_threshold=-45dB,loudnorm",
+                            "-t", "20", "-ar", "24000", "-ac", "1", destino], check=True)
+        except Exception as ex:
+            log(f"No pude preparar la grabación {e['name']}: {limpio(ex)}")
+            continue
+        if base in MARCAS:
+            motor.REFERENCIAS[base] = destino
+        elif general is None:
+            general = destino
+    for clave in MARCAS:
+        if general and clave not in motor.REFERENCIAS:
+            motor.REFERENCIAS[clave] = general
+    if motor.REFERENCIAS:
+        log("Voz clonada activa para: " + ", ".join(sorted(motor.REFERENCIAS)))
+
+
 def prueba(db):
     """Arma los guiones de videos/ejemplos/ y los deja en /<marca>/pruebas/ (NO se publican)."""
     carpeta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "videos", "ejemplos")
-    for archivo in sorted(os.listdir(carpeta)):
+    # input "guiones" del workflow: rutas de Dropbox separadas por coma (p. ej. /cartas/guiones/hechos/x.json)
+    rutas = [r.strip() for r in os.environ.get("GUIONES_PRUEBA", "").split(",") if r.strip()]
+    lista = rutas or [os.path.join(carpeta, a) for a in sorted(os.listdir(carpeta)) if a.endswith(".json")]
+    for ruta in lista:
+        archivo = os.path.basename(ruta)
         if not archivo.endswith(".json"):
             continue
-        clave = "cafe" if archivo.startswith("cafe") else "cartas"
-        guion = json.load(open(os.path.join(carpeta, archivo), encoding="utf-8"))
+        clave = "cartas" if "cartas" in ruta else "cafe"
+        guion = leer_guion(db.descargar(ruta))[0] if rutas else json.load(open(ruta, encoding="utf-8"))
         with tempfile.TemporaryDirectory(prefix="video-") as tmp:
             salida = os.path.join(tmp, "final.mp4")
             log(f"[prueba] Armando {archivo} ...")
@@ -161,6 +212,7 @@ def main():
     except ErrorDropbox as e:
         abrir_issue("Dropbox no dio acceso al creador de videos", f"{e}\n\nRevisa los secretos DROPBOX_* en GitHub.")
         return
+    preparar_voz_clonada(db)
     if os.environ.get("MODO_PRUEBA") == "true":
         estilos_prueba = [x.strip() for x in os.environ.get("ESTILOS_PRUEBA", "").split(",") if x.strip()]
         if estilos_prueba:
