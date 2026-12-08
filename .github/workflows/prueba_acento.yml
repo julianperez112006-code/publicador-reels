@@ -20,7 +20,8 @@ jobs:
           pip install -q chatterbox-tts edge-tts
           pip install -q --no-deps git+https://github.com/myshell-ai/OpenVoice.git || true
           pip install -q unidecode eng_to_ipa inflect pypinyin jieba cn2an librosa soundfile wavmark || true
-          mkdir -p ov && curl -fsSL -o ov/c.zip https://myshell-public-repo-hosting.s3.amazonaws.com/openvoice/checkpoints_v2_0417.zip && (cd ov && unzip -q c.zip) || true
+          python -c "from huggingface_hub import hf_hub_download as d; [d('myshell-ai/OpenVoiceV2', f'converter/{f}', local_dir='ov/checkpoints_v2') for f in ('config.json','checkpoint.pth')]"
+          ls -R ov
           nproc
       - name: Generar
         run: python pruebas_voz/acento.py
