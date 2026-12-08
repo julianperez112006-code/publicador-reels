@@ -33,7 +33,14 @@ Si la voz no responde, el video sale igual con subtítulos y música, y llega un
 - Cada escena dura lo que dura su `voz` (mínimo 1,8 s; cámbialo con `"min": 3`). Máximo total: 90 s.
   Lo ideal: **20 a 35 segundos** y la primera escena con el gancho más fuerte.
 
-## Fotos de fondo con IA (gratis con Cloudflare)
+## Estilo del video (`estilo_video`, opcional)
+Para que la semana no se vea igual, el guion puede pedir una variante del estilo de siempre:
+`"estilo_video": "clasico"` (por defecto). Las variantes están en `videos/estilos.py`; cada una cambia
+solo 2 o 3 cosas (ritmo de cortes, subtítulos, transición, tono de fotos). Una variante nueva empieza
+con `"activo": False`: solo sale en pruebas (Actions > Crear videos > prueba + estilos) y, mientras no se
+apruebe, un guion que la pida sale en `clasico`.
+
+## Fotos de fondo con IA (gratis con Cloudflare, con respaldo)
 Cualquier escena puede llevar `"fotos": ["descripción en inglés", ...]`. El sistema las crea con
 FLUX.2 klein en Cloudflare, con FLUX.1 Schnell de respaldo (gratis hasta ~90 imágenes al día) y cambia de toma cada ~1,4 s con
 zoom y paneo (de cada foto saca una toma abierta y un primer plano).
@@ -43,8 +50,12 @@ zoom y paneo (de cada foto saca una toma abierta y un primer plano).
 - `estilo` (opcional, en el guion): se suma al estilo de la marca.
 - Las descripciones van **en inglés** y **sin textos** dentro de la imagen (los textos los pone el video).
 - Una foto por cada 1,5 a 3 segundos de voz. Máximo 45 fotos por guion.
-- Si Cloudflare falla o se acaba el cupo, el video sale igual con fondo de color y llega una Issue.
-- Secretos en GitHub: `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN`.
+- Si Cloudflare se queda sin cupo, sigue con ModelScope (IA, `MODELSCOPE_TOKEN`), luego Pexels
+  (`PEXELS_API_KEY`) y luego Pixabay (`PIXABAY_API_KEY`): estos dos son fotos reales buscadas con las
+  palabras principales de la descripción. Las que no tengan llave se saltan.
+- Las fotos se bajan en el momento y no se guardan en ningún lado (ni Dropbox ni el repo).
+- Si todo falla, el video sale igual con fondo de color y llega una Issue.
+- Secretos en GitHub: `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN` (+ los de respaldo de arriba).
 
 ## El gancho (lo más importante)
 Los primeros 2 segundos deciden si la gente se queda. La primera escena debe usar una de estas fórmulas:

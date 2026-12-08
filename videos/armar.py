@@ -7,6 +7,7 @@ import tempfile
 import numpy as np
 from PIL import ImageDraw
 
+import estilos
 import imagenes
 import motor
 from motor import FPS, H, SR, TEMAS, W, hexc
@@ -32,9 +33,11 @@ def validar(guion):
             raise ErrorGuion(f"Escena {i}: 'tipo' debe ser uno de: {', '.join(PLANTILLAS)}.")
 
 
-def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
-    """Crea el video en 'salida'. Devuelve {'segundos': .., 'con_voz': bool}."""
+def armar_video(guion, clave_marca, salida, carpeta_tmp=None, prueba=False):
+    """Crea el video en 'salida'. Devuelve {'segundos': .., 'con_voz': bool}.
+    prueba=True permite estilos que aún no están aprobados (solo para cartas/pruebas)."""
     validar(guion)
+    nombre_estilo, est = estilos.de(guion, permitir_pruebas=prueba)
     tema = TEMAS[clave_marca]
     voz_tts = guion.get("voz_tts") or tema["voz"]
     velocidad = guion.get("velocidad", "+8%")
@@ -49,7 +52,7 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
     fotos_escena = {}
     for (i, _), img in zip(pedidas, fotos_ok):
         if img is not None:
-            fotos_escena.setdefault(i, []).append(img)
+            fotos_escena.setdefault(i, []).append(estilos.tono(img, est["tono"]))
     total_fotos = sum(len(v) for v in fotos_escena.values())
     if pedidas:
         print(f"  fotos: {total_fotos} de {len(pedidas)} ({imagenes.resumen()['modelo'].split('/')[-1]})", flush=True)
@@ -73,7 +76,7 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
         palabras += [(inicio + a, inicio + b, p) for a, b, p in tiempos]
         dibujar, ev, golpes, sacudidas = PLANTILLAS[e["tipo"]](e, dur, tema)
         fotos = fotos_escena.get(len(escenas), [])
-        cortes = max(len(fotos), round(dur / SEGUNDOS_POR_CORTE)) if fotos else 0
+        cortes = max(len(fotos), round(dur / est["corte"])) if fotos else 0
         if cortes > 1:
             golpes = golpes + [k * dur / cortes for k in range(1, cortes)]
         escenas.append({"inicio": inicio, "dur": dur, "dibujar": dibujar, "ev": ev,
@@ -95,8 +98,10 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
             destellos.append(o); eventos.append((o, "whoosh"))
         eventos += [(o + t, k) for t, k in s["ev"]]
         golpes += [o + t for t in s["golpes"]]
-        sacudidas += [o + t for t in s["sacudidas"]]
-    grupos = motor.grupos_subtitulos(palabras)
+        if est["sacudidas"]:
+            sacudidas += [o + t for t in s["sacudidas"]]
+    grupos = motor.grupos_subtitulos(palabras, est["palabras"])
+    cortes_foto = [s["inicio"] + k * s["dur"] / s["cortes"] for s in escenas for k in range(1, s["cortes"])]
     fondo = motor.degradado(hexc(tema["fondo"][0]), hexc(tema["fondo"][1]))
     color_barra = hexc(tema["acento"])
 
@@ -114,9 +119,15 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
             img = fondo.copy()
         d = ImageDraw.Draw(img)
         s["dibujar"](img, d, t - s["inicio"])
-        motor.dibujar_subtitulos(d, t, grupos, destacadas)
+        if not estilos.subtitulos(d, t, grupos, destacadas, est["subtitulos"], tema["acento"]):
+            motor.dibujar_subtitulos(d, t, grupos, destacadas)
         img = motor.camara(img, t, golpes, sacudidas)
-        img = motor.destello(img, t, destellos)
+        if est["transicion"] == "fundido":
+            img = estilos.fundido(img, t, destellos + (cortes_foto if est.get("fundir_cortes") else []))
+        else:
+            img = motor.destello(img, t, destellos)
+        if s["fotos"]:
+            img = estilos.franjas(img, est["franjas"])
         ImageDraw.Draw(img).rectangle((0, 0, W * t / total, 12), fill=color_barra)
         return img
 
@@ -160,7 +171,8 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", temporal],
                    check=True)
     os.replace(temporal, salida)
-    return {"segundos": round(total, 1), "con_voz": con_voz, "fotos": total_fotos, "fotos_pedidas": len(pedidas)}
+    return {"segundos": round(total, 1), "con_voz": con_voz, "fotos": total_fotos, "fotos_pedidas": len(pedidas),
+            "estilo": nombre_estilo}
 
 
 if __name__ == "__main__":

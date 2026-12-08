@@ -110,6 +110,29 @@ def procesar(db, clave, entrada):
                     f"{carpeta}. Formato: GUIONES.md.", prefijo_dedup=f"Guion con problema ({clave}): {nombre}")
 
 
+def prueba_estilos(db, nombres):
+    """Arma los guiones de videos/pruebas-estilo/ una vez por cada estilo pedido (ver videos/estilos.py) y los
+    deja en /<marca>/pruebas/ como estilo-<nombre>-<guion>.mp4 (NO se publican). Las fotos se piden una sola
+    vez y se reutilizan en todos los estilos."""
+    carpeta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "videos", "pruebas-estilo")
+    for archivo in sorted(os.listdir(carpeta)):
+        if not archivo.endswith(".json"):
+            continue
+        clave = "cafe" if archivo.startswith("cafe") else "cartas"
+        guion = json.load(open(os.path.join(carpeta, archivo), encoding="utf-8"))
+        for nombre in nombres:
+            guion["estilo_video"] = nombre
+            with tempfile.TemporaryDirectory(prefix="video-") as tmp:
+                salida = os.path.join(tmp, "final.mp4")
+                log(f"[prueba] Armando {archivo} con estilo {nombre} ...")
+                info = armar_video(guion, clave, salida, tmp, prueba=True)
+                with open(salida, "rb") as f:
+                    final = db.subir_a_cola(clave, f"estilo-{nombre}-{nombre_seguro(archivo)}.mp4", f.read(),
+                                            carpeta="pruebas")
+            log(f"[prueba] {archivo} ({info['estilo']}) -> /{clave}/pruebas/{final} ({info['segundos']} s, "
+                f"fotos {info['fotos']}/{info['fotos_pedidas']})")
+
+
 def prueba(db):
     """Arma los guiones de videos/ejemplos/ y los deja en /<marca>/pruebas/ (NO se publican)."""
     carpeta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "videos", "ejemplos")
@@ -139,7 +162,11 @@ def main():
         abrir_issue("Dropbox no dio acceso al creador de videos", f"{e}\n\nRevisa los secretos DROPBOX_* en GitHub.")
         return
     if os.environ.get("MODO_PRUEBA") == "true":
-        prueba(db)
+        estilos_prueba = [x.strip() for x in os.environ.get("ESTILOS_PRUEBA", "").split(",") if x.strip()]
+        if estilos_prueba:
+            prueba_estilos(db, estilos_prueba)
+        else:
+            prueba(db)
         return
     for clave in MARCAS:
         try:

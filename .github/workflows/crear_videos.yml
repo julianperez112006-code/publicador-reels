@@ -12,6 +12,10 @@ on:
         description: "Prueba: arma los ejemplos y los deja en /<marca>/pruebas (no se publican)"
         type: boolean
         default: false
+      estilos:
+        description: "Prueba de estilos: nombres separados por coma (clasico,cine,rapido,caja). Vacío = ejemplos"
+        type: string
+        default: ""
 
 concurrency:
   group: crear-videos
@@ -49,9 +53,14 @@ jobs:
         env:
           PYTHONUNBUFFERED: "1"
           MODO_PRUEBA: ${{ inputs.prueba }}
+          ESTILOS_PRUEBA: ${{ inputs.estilos }}
           DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
           DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          # respaldo de fotos cuando Cloudflare se queda sin cupo (los que no existan se saltan)
+          MODELSCOPE_TOKEN: ${{ secrets.MODELSCOPE_TOKEN }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
