@@ -44,9 +44,16 @@ def por_hashtag(cfg, token, tag):
     ids = [d["id"] for d in r.get("data", [])]
     if not ids:
         return []
-    r = meta._llamar("GET", f"{ids[0]}/top_media", token, params={
-        "user_id": cfg["ig_id"], "limit": 25,
-        "fields": "caption,like_count,comments_count,timestamp,media_type,permalink"})
+    r = None
+    for limite in (25, 10, 5):  # Meta a veces responde 500 "reduce the amount of data": se pide menos
+        try:
+            r = meta._llamar("GET", f"{ids[0]}/top_media", token, params={
+                "user_id": cfg["ig_id"], "limit": limite,
+                "fields": "caption,like_count,comments_count,timestamp,media_type,permalink"})
+            break
+        except ErrorApi as e:
+            if "reduce the amount" not in str(e) or limite == 5:
+                raise
     filas = []
     for m in r.get("data", []):
         likes, coment = m.get("like_count") or 0, m.get("comments_count") or 0
