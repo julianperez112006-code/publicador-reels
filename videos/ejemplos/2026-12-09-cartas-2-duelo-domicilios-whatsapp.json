@@ -1,0 +1,100 @@
+{
+ "fecha": "2026-12-09 15:00",
+ "estilo_video": "clasico",
+ "copy": "Mismo barrio, mismo plato. Uno vende el doble a domicilio\n¿Usted todavía contesta los pedidos de WhatsApp uno por uno?\nCon mi carta digital el cliente pide a domicilio por WhatsApp y un bot le manda la carta solo, a cualquier hora.\n👉 Escríbeme CARTA y te muestro cómo se vería la tuya.\n#restaurantes #dueñosderestaurante #cartadigital #menudigital #restaurantesbogota #gastronomia #emprendedores #domicilios",
+ "destacar": [
+  "CARTA",
+  "WHATSAPP",
+  "DOBLE"
+ ],
+ "visual": "real",
+ "personajes": {
+  "ricardo": "a Colombian restaurant owner in his fifties, grey temples, short neat grey beard, black linen shirt with rolled-up sleeves, gold watch on his left wrist",
+  "hernando": "a bald Colombian restaurant owner in his fifties, thick black mustache, glasses on the tip of his nose, wine-red vest over a rolled-up white shirt",
+  "camila": "a Colombian waitress in her twenties, black hair in a bun, dark brown apron over a white shirt, small notebook in the apron pocket"
+ },
+ "escenas": [
+  {
+   "tipo": "gancho",
+   "voz": "Mismo barrio, mismo plato. Uno vende el doble a domicilio.",
+   "arriba": "MISMO BARRIO",
+   "grande": "EL DOBLE",
+   "abajo": "¿cuál es usted?"
+  },
+  {
+   "tipo": "escena",
+   "voz": "Don Hernando contesta WhatsApp con una mano y cocina con la otra.",
+   "fotos": [
+    "{hernando} typing on his phone with one hand while stirring a pot with the other, sweating, a busy restaurant kitchen at night, warm light",
+    "close-up of a smartphone screen full of unread chat notifications on a kitchen counter, warm light"
+   ]
+  },
+  {
+   "tipo": "escena",
+   "voz": "Treinta mensajes sin leer. Diez clientes que ya pidieron en otro lado.",
+   "fotos": [
+    "{hernando} with both hands on his bald head, overwhelmed, looking at his phone, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background",
+    "an empty delivery bag hanging by the restaurant door, nobody picking it up, warm light"
+   ],
+   "arriba": "30 SIN LEER"
+  },
+  {
+   "tipo": "escena",
+   "voz": "Al lado, Don Ricardo ni mira el celular.",
+   "fotos": [
+    "{ricardo} calmly drinking a coffee at the bar, relaxed smile, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background",
+    "{camila} packing several delivery orders into paper bags, organized, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background"
+   ]
+  },
+  {
+   "tipo": "telefono",
+   "titulo": "Domicilios Don Ricardo",
+   "filas": [
+    [
+     "Lomo al vino",
+     "$52.000"
+    ],
+    [
+     "Ajiaco santafereño",
+     "$32.000"
+    ],
+    [
+     "Limonada de coco",
+     "$12.000"
+    ]
+   ],
+   "circulos": true,
+   "boton": "Pedir por WhatsApp",
+   "total": {
+    "etiqueta": "Total",
+    "valor": 96000
+   },
+   "voz": "El cliente abre la carta, elige y el pedido le llega armado por WhatsApp."
+  },
+  {
+   "tipo": "burbuja",
+   "quien": "El bot, a las 11 p.m.:",
+   "texto": "¡Hola! Aquí está nuestra carta",
+   "nota": "sin que nadie conteste",
+   "voz": "Y si escriben a las once de la noche, un bot les manda la carta solo."
+  },
+  {
+   "tipo": "escena",
+   "voz": "Hernando contestando. Ricardo despachando.",
+   "fotos": [
+    "a delivery rider on a motorcycle picking up three paper bags from {camila} at the restaurant door at night, warm light",
+    "{hernando} peeking jealously from his restaurant door across the street at night, warm street lights"
+   ]
+  },
+  {
+   "tipo": "cta",
+   "voz": "¿Usted es Hernando o Ricardo? Escríbame CARTA.",
+   "grande": "CARTA",
+   "medio": "Pedidos por WhatsApp solos",
+   "boton": "Escríbeme CARTA",
+   "abajo": "Sin mensualidad",
+   "marca": "Julián | Cartas Digitales",
+   "qr": true
+  }
+ ]
+}

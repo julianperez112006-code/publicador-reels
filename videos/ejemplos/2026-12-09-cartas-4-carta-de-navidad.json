@@ -1,0 +1,77 @@
+{
+ "fecha": "2026-12-09 21:00",
+ "estilo_video": "clasico",
+ "copy": "Su restaurante ya tiene luces de Navidad. ¿Y su carta?\n¿Va a imprimir otra carta solo para diciembre?\nCon mi carta digital usted la viste de Navidad desde el panel en un minuto, con decoraciones y fotos hechas con IA.\n👉 Escríbeme CARTA y te muestro cómo se vería la tuya.\n#restaurantes #dueñosderestaurante #cartadigital #menudigital #restaurantesbogota #gastronomia #emprendedores #navidad",
+ "destacar": [
+  "CARTA",
+  "NAVIDAD",
+  "MINUTO"
+ ],
+ "visual": "real",
+ "personajes": {
+  "ricardo": "a Colombian restaurant owner in his fifties, grey temples, short neat grey beard, black linen shirt with rolled-up sleeves, gold watch on his left wrist",
+  "gloria": "a Colombian woman in her late sixties, short fluffy white hair, gold-framed glasses, beige knitted shawl over a lilac blouse, pearl necklace",
+  "valentina": "a Colombian woman around thirty, emerald green dress, gold earrings, wavy brown hair"
+ },
+ "escenas": [
+  {
+   "tipo": "escena",
+   "voz": "El restaurante ya tiene luces de Navidad. La carta sigue de octubre.",
+   "fotos": [
+    "{ricardo} hanging Christmas lights in his restaurant while holding an old stained paper menu, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background, Christmas decorations",
+    "close-up of an old stained laminated menu on a table decorated with a Christmas candle and pine branches, warm light"
+   ],
+   "arriba": "¿Y LA CARTA?"
+  },
+  {
+   "tipo": "escena",
+   "voz": "Imprimir una carta solo para diciembre sale carísimo.",
+   "fotos": [
+    "{ricardo} reading an expensive printing quote with wide eyes, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background, Christmas decorations"
+   ]
+  },
+  {
+   "tipo": "texto",
+   "lineas": [
+    "Antes:",
+    "imprimir otra carta",
+    "*Ahora: un clic"
+   ],
+   "voz": "Ahora la viste de Navidad con un clic."
+  },
+  {
+   "tipo": "escena",
+   "voz": "Desde el panel, en un minuto, con decoraciones y fotos hechas con IA.",
+   "fotos": [
+    "{ricardo} smiling and tapping his smartphone at the decorated bar, Christmas lights, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background",
+    "close-up of a man's hand with a gold watch holding a smartphone over a bar decorated with Christmas lights, warm bokeh"
+   ]
+  },
+  {
+   "tipo": "escena",
+   "voz": "Doña Gloria escanea el QR y la carta la recibe con Navidad.",
+   "fotos": [
+    "{gloria} scanning a QR code on a Christmas-decorated table with her smartphone, delighted smile, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background, Christmas decorations",
+    "{gloria} and {valentina} laughing together at a table with a Christmas candle and a dessert, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background"
+   ]
+  },
+  {
+   "tipo": "escena",
+   "voz": "Y pide la natilla con buñuelos que aparece en portada.",
+   "fotos": [
+    "a plate of Colombian natilla and buñuelos served on a Christmas-decorated dark wooden table, warm light",
+    "{ricardo} raising a glass with a proud smile, Christmas lights behind, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background"
+   ]
+  },
+  {
+   "tipo": "cta",
+   "voz": "Si quiere su carta de Navidad hoy, escríbame CARTA.",
+   "grande": "CARTA",
+   "medio": "Vístala de Navidad en un minuto",
+   "boton": "Escríbeme CARTA",
+   "abajo": "Sin mensualidad",
+   "marca": "Julián | Cartas Digitales",
+   "qr": true
+  }
+ ]
+}

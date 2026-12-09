@@ -1,0 +1,82 @@
+{
+ "fecha": "2026-12-09 17:00",
+ "estilo_video": "clasico",
+ "copy": "¿Por qué sus clientes piden siempre lo más barato?\n¿Y si no es el precio, sino que no saben qué pedir?\nCon mi carta digital un recomendador le hace 3 preguntas al cliente y le sugiere el plato perfecto.\n👉 Escríbeme CARTA y te muestro cómo se vería la tuya.\n#restaurantes #dueñosderestaurante #cartadigital #menudigital #restaurantesbogota #gastronomia #emprendedores",
+ "destacar": [
+  "CARTA",
+  "TRES",
+  "PREGUNTAS"
+ ],
+ "visual": "real",
+ "personajes": {
+  "andres": "a Colombian man in his thirties, navy blue blazer, white shirt without tie, short beard",
+  "camila": "a Colombian waitress in her twenties, black hair in a bun, dark brown apron over a white shirt, small notebook in the apron pocket",
+  "ricardo": "a Colombian restaurant owner in his fifties, grey temples, short neat grey beard, black linen shirt with rolled-up sleeves, gold watch on his left wrist"
+ },
+ "escenas": [
+  {
+   "tipo": "escena",
+   "voz": "Veinte minutos mirando la carta… y pidió una limonada.",
+   "fotos": [
+    "{andres} staring at a long paper menu with a confused frown, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background",
+    "a single glass of lemonade on an empty dark wooden table, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background"
+   ],
+   "marcador": {
+    "texto": "DECIDIENDO",
+    "desde": "00:00",
+    "hasta": "20:00"
+   }
+  },
+  {
+   "tipo": "gancho",
+   "voz": "El cliente indeciso casi siempre pide lo más barato.",
+   "arriba": "EL CLIENTE INDECISO",
+   "grande": "LO MÁS BARATO",
+   "abajo": "casi siempre"
+  },
+  {
+   "tipo": "escena",
+   "voz": "No es que no tenga plata. Es que no sabe qué pedir.",
+   "fotos": [
+    "{andres} looking at the menu and then at other tables' plates with curiosity, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background",
+    "{camila} waiting patiently next to the table with her notebook, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background"
+   ]
+  },
+  {
+   "tipo": "chulos",
+   "titulo": "¿No sabe qué pedir?",
+   "items": [
+    "¿Carne, pollo o mar?",
+    "¿Suave o picante?",
+    "¿Para compartir?"
+   ],
+   "voz": "Ahora la carta le hace tres preguntas."
+  },
+  {
+   "tipo": "escena",
+   "voz": "Y le recomienda el plato perfecto, con foto.",
+   "fotos": [
+    "{andres} smiling while looking at his smartphone at the table, surprised and happy, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background",
+    "a beautiful seafood rice dish served on a dark wooden table, steam rising, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background"
+   ]
+  },
+  {
+   "tipo": "escena",
+   "voz": "Pidió el arroz de mariscos y un vino.",
+   "fotos": [
+    "{camila} pouring red wine for {andres} next to a seafood rice dish, both smiling, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background",
+    "{ricardo} watching from the bar with a satisfied smile, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background"
+   ]
+  },
+  {
+   "tipo": "cta",
+   "voz": "Que su carta venda por usted. Escríbame CARTA.",
+   "grande": "CARTA",
+   "medio": "Recomienda el plato perfecto",
+   "boton": "Escríbeme CARTA",
+   "abajo": "Sin mensualidad",
+   "marca": "Julián | Cartas Digitales",
+   "qr": true
+  }
+ ]
+}
