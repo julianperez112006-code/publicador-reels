@@ -131,8 +131,10 @@ def _pedir(prompt, semilla):
             return _pedir_bueno(prompt, semilla)
         except urllib.error.HTTPError as e:
             texto = e.read()[:300].decode("utf-8", errors="replace")
-            if e.code in (401, 403, 429) or "neuron" in texto.lower():
+            cupo = "neuron" in texto.lower() or "daily" in texto.lower() or "allocation" in texto.lower()
+            if e.code in (401, 403) or cupo:
                 raise urllib.error.HTTPError(e.url, e.code, texto, e.headers, io.BytesIO(texto.encode()))
+            # un 429 sin hablar del cupo diario suele ser "modelo saturado": probar FLUX.1 Schnell antes de rendirse
             if not _sin_bueno:
                 print(f"  (FLUX.2 no respondió bien [{e.code}: {texto[:160]}]; sigo con FLUX.1 Schnell)", flush=True)
                 _sin_bueno.append(True)
@@ -166,7 +168,7 @@ def _cloudflare(prompt, semilla, crudo):
         if codigo in (401, 403):
             raise SinCupo(f"rechazó las llaves [{codigo}]")
         if codigo == 429 or "neuron" in texto.lower() or "limit" in texto.lower():
-            raise SinCupo(f"se acabó el cupo de hoy [{codigo}]")
+            raise SinCupo(f"se acabó el cupo de hoy [{codigo}: {texto[:160]}]")
         raise RuntimeError(f"HTTP {codigo}: {texto[:150]}")
 
 
