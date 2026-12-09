@@ -189,6 +189,10 @@ def main():
     except ErrorDropbox as e:
         abrir_issue("Dropbox no dio acceso al creador de videos", f"{e}\n\nRevisa los secretos DROPBOX_* en GitHub.")
         return
+    if os.environ.get("MODO_PRUEBA") == "true" and os.environ.get("GUIONES_PRUEBA", "").strip() == "fichas":
+        import fichas_prueba  # prueba de fotos con personajes fijos; no arma videos
+        fichas_prueba.correr(db)
+        return
     preparar_voz_clonada(db)
     if os.environ.get("MODO_PRUEBA") == "true":
         prueba(db)
