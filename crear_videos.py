@@ -184,6 +184,27 @@ def prueba(db):
             f"{'CON voz' if info['con_voz'] else 'SIN voz'}, fotos {info['fotos']}/{info['fotos_pedidas']})")
 
 
+def convertir_mov(db, ruta):
+    """Un video del celular (.mov) en /<marca>/cola/ -> .mp4 (H.264 + AAC) con el mismo nombre, para que
+    el publicador lo empareje con su .txt. El .mov original pasa a /<marca>/pruebas/."""
+    partes = ruta.strip("/").split("/")
+    if len(partes) != 3 or partes[0] not in MARCAS or partes[1] != "cola" or not partes[2].lower().endswith(".mov"):
+        log(f"convertir: ruta no válida {ruta} (debe ser /<marca>/cola/<video>.mov)")
+        return
+    clave, nombre = partes[0], partes[2]
+    with tempfile.TemporaryDirectory(prefix="mov-") as tmp:
+        entrada, salida = os.path.join(tmp, "entrada.mov"), os.path.join(tmp, "salida.mp4")
+        with open(entrada, "wb") as f:
+            f.write(db.descargar(ruta))
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", entrada, "-c:v", "libx264", "-preset", "medium",
+                        "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
+                        "-movflags", "+faststart", salida], check=True)
+        with open(salida, "rb") as f:
+            final = db.subir_a_cola(clave, nombre[:-4] + ".mp4", f.read(), renombrar=False)
+    db.mover(ruta, f"/{clave}/pruebas/{nombre}")
+    log(f"convertir: {nombre} -> /{clave}/cola/{final} (el .mov quedó en /{clave}/pruebas)")
+
+
 def main():
     log(f"Creación de videos {datetime.now(ZONA_COLOMBIA):%Y-%m-%d %H:%M} hora Colombia")
     try:
@@ -193,6 +214,9 @@ def main():
         return
     except ErrorDropbox as e:
         abrir_issue("Dropbox no dio acceso al creador de videos", f"{e}\n\nRevisa los secretos DROPBOX_* en GitHub.")
+        return
+    if os.environ.get("MODO_PRUEBA") == "true" and os.environ.get("GUIONES_PRUEBA", "").startswith("convertir:"):
+        convertir_mov(db, os.environ["GUIONES_PRUEBA"][len("convertir:"):].strip())
         return
     preparar_voz_clonada(db)
     if os.environ.get("MODO_PRUEBA") == "true":
