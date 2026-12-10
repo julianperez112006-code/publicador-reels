@@ -1,0 +1,90 @@
+{
+ "fecha": "2026-12-09 09:00",
+ "copy": "Media hora con la mano levantada\n¿Cuántas mesas se le van un sábado sin que usted se entere?\nCon mi carta digital el cliente arma su pedido desde el celular y le llega directo al mesero.\n👉 Escríbeme CARTA y te muestro cómo se vería la tuya.\n#restaurantes #dueñosderestaurante #cartadigital #menudigital #restaurantesbogota #gastronomia #emprendedores",
+ "destacar": [
+  "CARTA",
+  "MEDIA",
+  "HORA"
+ ],
+ "visual": "real",
+ "personajes": {
+  "andres": "a Colombian man in his thirties, navy blue blazer, white shirt without tie, short beard",
+  "valentina": "a Colombian woman around thirty, emerald green dress, gold earrings, wavy brown hair",
+  "camila": "a Colombian waitress in her twenties, black hair in a bun, dark brown apron over a white shirt, small notebook in the apron pocket",
+  "ricardo": "a Colombian restaurant owner in his fifties, grey temples, short neat grey beard, black linen shirt with rolled-up sleeves, gold watch on his left wrist"
+ },
+ "escenas": [
+  {
+   "tipo": "escena",
+   "voz": "¡Llevo media hora aquí y nadie me atiende!",
+   "fotos": [
+    "{andres} with his hand raised high, annoyed face, sitting at a table, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background",
+    "close-up of {valentina} checking her watch with an impatient frown, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs"
+   ],
+   "marcador": {
+    "texto": "ESPERANDO",
+    "desde": "00:00",
+    "hasta": "30:05"
+   }
+  },
+  {
+   "tipo": "escena",
+   "voz": "Sábado en la noche. Restaurante lleno. Una sola mesera para doce mesas.",
+   "fotos": [
+    "{camila} rushing between crowded tables carrying many plates, stressed, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs, dark wooden tables, plants, a bar in the background",
+    "a full restaurant dining room on a busy saturday night seen from above, every table occupied, warm hanging bulbs, exposed brick walls",
+    "{ricardo} behind the bar watching the chaos with worried eyes, an elegant Bogotá restaurant at night, warm hanging bulbs"
+   ]
+  },
+  {
+   "tipo": "escena",
+   "voz": "Y la mesa del fondo se paró y se fue.",
+   "fotos": [
+    "{andres} and {valentina} standing up and leaving their table, putting on their coats, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs",
+    "an empty dark wooden table with two untouched glasses of water, an elegant Bogotá restaurant at night, warm hanging bulbs"
+   ],
+   "arriba": "SE FUE"
+  },
+  {
+   "tipo": "numero",
+   "numero": "1",
+   "palabra": "MESA",
+   "abajo": "que se va = una noche perdida",
+   "voz": "Cada mesa que se va es plata que no vuelve."
+  },
+  {
+   "tipo": "escena",
+   "voz": "Ahora el cliente escanea el QR y arma su pedido solo.",
+   "fotos": [
+    "{valentina} smiling while scanning a small QR code on the table with her smartphone, an elegant Bogotá restaurant at night, warm hanging bulbs, dark wooden tables",
+    "close-up of hands holding a smartphone over a dark wooden restaurant table, warm bokeh lights"
+   ]
+  },
+  {
+   "tipo": "burbuja",
+   "quien": "Le llega al mesero:",
+   "texto": "Mesa 7: 2 lomos y un vino",
+   "nota": "sin levantar la mano",
+   "voz": "Y le llega directo a la mesera. Sin levantar la mano."
+  },
+  {
+   "tipo": "escena",
+   "voz": "Mesas que rotan. Clientes que vuelven.",
+   "fotos": [
+    "{camila} serving two beautiful plates of beef tenderloin to {andres} and {valentina}, everyone smiling, an elegant Bogotá restaurant at night, warm hanging bulbs",
+    "{ricardo} smiling proudly with arms crossed at the bar, an elegant Bogotá restaurant at night, exposed brick walls, warm hanging bulbs"
+   ]
+  },
+  {
+   "tipo": "cta",
+   "voz": "Si no quiere perder otra mesa, escríbame CARTA.",
+   "grande": "CARTA",
+   "medio": "El pedido le llega al mesero",
+   "boton": "Escríbeme CARTA",
+   "abajo": "Sin mensualidad",
+   "marca": "Julián | Cartas Digitales",
+   "qr": true
+  }
+ ],
+ "fichas": true
+}

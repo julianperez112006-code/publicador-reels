@@ -160,7 +160,8 @@ def preparar_voz_clonada(db):
 def prueba(db):
     """Arma los guiones de videos/ejemplos/ y los deja en /<marca>/pruebas/ (NO se publican)."""
     carpeta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "videos", "ejemplos")
-    # input "guiones" del workflow: rutas de Dropbox separadas por coma (p. ej. /cartas/guiones/hechos/x.json)
+    # input "guiones" del workflow, separados por coma: rutas de Dropbox (p. ej. /cartas/guiones/hechos/x.json)
+    # o nombres de archivos de videos/ejemplos/ (p. ej. prueba-fichas-real.json)
     rutas = [r.strip() for r in os.environ.get("GUIONES_PRUEBA", "").split(",") if r.strip()]
     lista = rutas or [os.path.join(carpeta, a) for a in sorted(os.listdir(carpeta)) if a.endswith(".json")]
     for ruta in lista:
@@ -168,7 +169,11 @@ def prueba(db):
         if not archivo.endswith(".json"):
             continue
         clave = "cartas" if "cartas" in ruta else "cafe"
-        guion = leer_guion(db.descargar(ruta))[0] if rutas else json.load(open(ruta, encoding="utf-8"))
+        if not ruta.startswith("/"):  # nombre de un ejemplo de videos/ejemplos/
+            ruta = os.path.join(carpeta, ruta)
+            guion = json.load(open(ruta, encoding="utf-8"))
+        else:
+            guion = leer_guion(db.descargar(ruta))[0] if rutas else json.load(open(ruta, encoding="utf-8"))
         with tempfile.TemporaryDirectory(prefix="video-") as tmp:
             salida = os.path.join(tmp, "final.mp4")
             log(f"[prueba] Armando {archivo} ...")
@@ -188,10 +193,6 @@ def main():
         return
     except ErrorDropbox as e:
         abrir_issue("Dropbox no dio acceso al creador de videos", f"{e}\n\nRevisa los secretos DROPBOX_* en GitHub.")
-        return
-    if os.environ.get("MODO_PRUEBA") == "true" and os.environ.get("GUIONES_PRUEBA", "").strip() == "fichas":
-        import fichas_prueba  # prueba de fotos con personajes fijos; no arma videos
-        fichas_prueba.correr(db)
         return
     preparar_voz_clonada(db)
     if os.environ.get("MODO_PRUEBA") == "true":
