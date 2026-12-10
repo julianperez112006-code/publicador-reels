@@ -49,6 +49,17 @@ zoom y paneo (de cada foto saca una toma abierta y un primer plano).
 - Si todo falla, el video sale igual con fondo de color y llega una Issue.
 - Secretos en GitHub: `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN` (+ los de respaldo de arriba).
 
+### Personajes fijos con fichas (lo aprobado por Julian el 10 dic 2026)
+Con `"fichas": true` el sistema primero hace un retrato ("ficha") de cada personaje que sale en las fotos
+y una foto del lugar vacío, y luego pide cada foto pasando esas fichas como referencia: las mismas caras,
+la misma ropa y el mismo lugar en todo el video (videos/fichas.py).
+- `visual`: `"real"` (foto de cine) o `"dibujo"` (ilustración). Los dos están aprobados: alternarlos.
+- `lugar` (opcional): descripción en inglés del sitio donde pasa la historia (si no, uno por marca).
+- Máximo 3 personajes por foto. Cada video gasta ~(personajes + 1 + fotos) imágenes del cupo diario:
+  usar 3 personajes y 8 a 10 fotos por video.
+- Café: los cafeteros se ven de estrato 3-4 (ropa planchada, casa bonita, camioneta), nunca pobres.
+- Las tomas sin personajes también salen con IA; solo si se acaba el cupo pasan al banco de fotos.
+
 ## El gancho (lo más importante)
 Los primeros 2 segundos deciden si la gente se queda. La primera escena debe usar una de estas fórmulas:
 - **Historia con consecuencia:** "Este cliente esperó 30 minutos... y lo que hizo después le costó caro al restaurante."
