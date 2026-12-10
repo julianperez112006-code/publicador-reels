@@ -268,6 +268,23 @@ def _voz_clonada(texto, referencia, velocidad):
     return muestras
 
 
+# Cómo debe sonar lo que la voz clonada lee mal (solo cambia el audio; los subtítulos quedan igual).
+PRONUNCIAR = {"QR": "cu erre", "WHATSAPP": "guásap", "APP": "ap", "IA": "i a"}
+
+
+def para_pronunciar(texto):
+    """'escríbame CARTA' -> 'escríbame carta' (en mayúsculas la deletrea o dice cosas raras);
+    'QR' -> 'cu erre'."""
+    import re
+
+    def cambio(m):
+        w = m.group(0)
+        if w.upper() in PRONUNCIAR:
+            return PRONUNCIAR[w.upper()]
+        return w.lower() if len(w) > 1 and w.isupper() else w
+    return re.sub(r"[A-Za-zÁÉÍÓÚÑÜáéíóúñü]+", cambio, texto)
+
+
 def generar_voz(texto, voz, velocidad="+8%", referencia=None):
     """Devuelve (muestras, [(inicio, fin, palabra)]) o (None, None) si no hay voz disponible.
     Con 'referencia' (grabación .wav) usa la voz clonada; los tiempos por palabra quedan en None
@@ -276,7 +293,7 @@ def generar_voz(texto, voz, velocidad="+8%", referencia=None):
         return None, None
     if referencia and "falla" not in _clon:
         try:
-            muestras = _voz_clonada(texto, referencia, velocidad)
+            muestras = _voz_clonada(para_pronunciar(texto), referencia, velocidad)
             if muestras is not None and len(muestras):
                 return muestras, None
         except Exception as e:

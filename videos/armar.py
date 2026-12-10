@@ -46,15 +46,21 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
     # 0) Fotos de fondo con IA (todas de una vez, en paralelo)
     pedidas = [(i, p) for i, e in enumerate(guion["escenas"]) for p in (e["fotos"] if isinstance(e.get("fotos"), list) else [])][:MAXIMO_FOTOS_GUION]
     semilla = int(hashlib.sha1(str(guion.get("fecha", "")).encode()).hexdigest()[:6], 16) % 100000
-    fotos_ok = imagenes.varias([p for _, p in pedidas], clave_marca, guion.get("estilo", ""),
-                               guion.get("personajes"), semilla, guion.get("visual", "real"))
+    if guion.get("fichas"):  # personajes y lugar fijos con fotos de referencia (videos/fichas.py)
+        import fichas
+        fotos_ok = fichas.varias([p for _, p in pedidas], clave_marca, guion.get("personajes"), semilla,
+                                 guion.get("visual", "real"), guion.get("lugar"))
+    else:
+        fotos_ok = imagenes.varias([p for _, p in pedidas], clave_marca, guion.get("estilo", ""),
+                                   guion.get("personajes"), semilla, guion.get("visual", "real"))
     fotos_escena = {}
     for (i, _), img in zip(pedidas, fotos_ok):
         if img is not None:
             fotos_escena.setdefault(i, []).append(img)
     total_fotos = sum(len(v) for v in fotos_escena.values())
     if pedidas:
-        print(f"  fotos: {total_fotos} de {len(pedidas)} ({imagenes.resumen()['modelo'].split('/')[-1]})", flush=True)
+        modelo = "fichas FLUX.2" if guion.get("fichas") else imagenes.resumen()['modelo'].split('/')[-1]
+        print(f"  fotos: {total_fotos} de {len(pedidas)} ({modelo})", flush=True)
 
     # 1) Voz y duración de cada escena
     escenas, inicio, palabras, trozos_voz, con_voz = [], 0.0, [], [], False

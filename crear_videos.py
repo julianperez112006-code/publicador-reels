@@ -160,7 +160,8 @@ def preparar_voz_clonada(db):
 def prueba(db):
     """Arma los guiones de videos/ejemplos/ y los deja en /<marca>/pruebas/ (NO se publican)."""
     carpeta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "videos", "ejemplos")
-    # input "guiones" del workflow: rutas de Dropbox separadas por coma (p. ej. /cartas/guiones/hechos/x.json)
+    # input "guiones" del workflow, separados por coma: rutas de Dropbox (p. ej. /cartas/guiones/hechos/x.json)
+    # o nombres de archivos de videos/ejemplos/ (p. ej. prueba-fichas-real.json)
     rutas = [r.strip() for r in os.environ.get("GUIONES_PRUEBA", "").split(",") if r.strip()]
     lista = rutas or [os.path.join(carpeta, a) for a in sorted(os.listdir(carpeta)) if a.endswith(".json")]
     for ruta in lista:
@@ -168,7 +169,11 @@ def prueba(db):
         if not archivo.endswith(".json"):
             continue
         clave = "cartas" if "cartas" in ruta else "cafe"
-        guion = leer_guion(db.descargar(ruta))[0] if rutas else json.load(open(ruta, encoding="utf-8"))
+        if not ruta.startswith("/"):  # nombre de un ejemplo de videos/ejemplos/
+            ruta = os.path.join(carpeta, ruta)
+            guion = json.load(open(ruta, encoding="utf-8"))
+        else:
+            guion = leer_guion(db.descargar(ruta))[0] if rutas else json.load(open(ruta, encoding="utf-8"))
         with tempfile.TemporaryDirectory(prefix="video-") as tmp:
             salida = os.path.join(tmp, "final.mp4")
             log(f"[prueba] Armando {archivo} ...")
@@ -177,6 +182,27 @@ def prueba(db):
                 final = db.subir_a_cola(clave, nombre_seguro(archivo) + ".mp4", f.read(), carpeta="pruebas")
         log(f"[prueba] {archivo} -> /{clave}/pruebas/{final} ({info['segundos']} s, "
             f"{'CON voz' if info['con_voz'] else 'SIN voz'}, fotos {info['fotos']}/{info['fotos_pedidas']})")
+
+
+def convertir_mov(db, ruta):
+    """Un video del celular (.mov) en /<marca>/cola/ -> .mp4 (H.264 + AAC) con el mismo nombre, para que
+    el publicador lo empareje con su .txt. El .mov original pasa a /<marca>/pruebas/."""
+    partes = ruta.strip("/").split("/")
+    if len(partes) != 3 or partes[0] not in MARCAS or partes[1] != "cola" or not partes[2].lower().endswith(".mov"):
+        log(f"convertir: ruta no válida {ruta} (debe ser /<marca>/cola/<video>.mov)")
+        return
+    clave, nombre = partes[0], partes[2]
+    with tempfile.TemporaryDirectory(prefix="mov-") as tmp:
+        entrada, salida = os.path.join(tmp, "entrada.mov"), os.path.join(tmp, "salida.mp4")
+        with open(entrada, "wb") as f:
+            f.write(db.descargar(ruta))
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", entrada, "-c:v", "libx264", "-preset", "medium",
+                        "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
+                        "-movflags", "+faststart", salida], check=True)
+        with open(salida, "rb") as f:
+            final = db.subir_a_cola(clave, nombre[:-4] + ".mp4", f.read(), renombrar=False)
+    db.mover(ruta, f"/{clave}/pruebas/{nombre}")
+    log(f"convertir: {nombre} -> /{clave}/cola/{final} (el .mov quedó en /{clave}/pruebas)")
 
 
 def main():
@@ -188,6 +214,9 @@ def main():
         return
     except ErrorDropbox as e:
         abrir_issue("Dropbox no dio acceso al creador de videos", f"{e}\n\nRevisa los secretos DROPBOX_* en GitHub.")
+        return
+    if os.environ.get("MODO_PRUEBA") == "true" and os.environ.get("GUIONES_PRUEBA", "").startswith("convertir:"):
+        convertir_mov(db, os.environ["GUIONES_PRUEBA"][len("convertir:"):].strip())
         return
     preparar_voz_clonada(db)
     if os.environ.get("MODO_PRUEBA") == "true":
