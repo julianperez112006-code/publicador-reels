@@ -1,0 +1,120 @@
+{
+ "fecha": "2026-12-11 17:00",
+ "fichas": true,
+ "lugar": "a prosperous Colombian coffee farm in the Andes of Tolima, a well-kept two-story white farmhouse with green wooden balconies and flowers, tidy coffee rows on green slopes, a clean concrete drying patio, a modern pickup truck parked outside",
+ "personajes": {
+  "jose": "a Colombian coffee grower in his fifties, well-groomed, neat grey mustache, new cream aguadeño hat, crisp light-blue button-up shirt, leather belt, quality leather carriel bag across his chest, confident middle-class look",
+  "marta": "a Colombian woman in her early fifties, stylish shoulder-length dark hair, ironed coral blouse, small gold earrings and a thin gold necklace, well-dressed middle-class look",
+  "hijo": "a Colombian young man around twenty-two, short neat black hair, clean white polo shirt, modern smartwatch, holding a new smartphone"
+ },
+ "copy": "Tiene finca, camioneta… y no sabe si está ganando\n¿Usted sabe cuánto le quedó libre esta cosecha, de verdad?\nCon Mi Cuaderno Cafetero anota cada gasto y cada venta en el celular, en el momento, y ve cuánto le queda sin sumar papelitos.\n👉 Escríbanos por WhatsApp al 312 311 4985\nHecho por un cafetero de Dolores, Tolima.\n#caficultores #cafecolombiano #finca #tolima #cafeteros #cuentasclaras",
+ "destacar": [
+  "GANANDO",
+  "PAPELITOS",
+  "CUÁNTO"
+ ],
+ "escenas": [
+  {
+   "tipo": "escena",
+   "voz": "Tiene finca, camioneta y la mejor cosecha de la vereda. Y no sabe si está ganando.",
+   "fotos": [
+    "{jose} leaning proudly on his modern pickup truck in front of the farmhouse, arms crossed, morning light",
+    "close-up of {jose} frowning, confused, holding a stack of crumpled receipts, morning light"
+   ],
+   "arriba": "¿Y CUÁNTO GANA?"
+  },
+  {
+   "tipo": "burbuja",
+   "quien": "Doña Marta:",
+   "texto": "¿Y cuánto nos quedó este año?",
+   "nota": "silencio...",
+   "voz": "Doña Marta le pregunta: ¿y cuánto nos quedó este año?"
+  },
+  {
+   "tipo": "escena",
+   "voz": "Don José saca los recibos y los papelitos del carriel.",
+   "fotos": [
+    "{jose} emptying a pile of paper receipts from his leather carriel onto a polished wooden dining table, surprised face",
+    "close-up of hands sorting crumpled receipts next to an old calculator on a polished wooden table"
+   ]
+  },
+  {
+   "tipo": "lista",
+   "titulo": "LO QUE SE VA:",
+   "total": "-$6.150.000",
+   "color": "rojo",
+   "items": [
+    [
+     "Jornales",
+     "-$2.900.000"
+    ],
+    [
+     "Abono",
+     "-$1.600.000"
+    ],
+    [
+     "Fumigada",
+     "-$650.000"
+    ],
+    [
+     "Banco",
+     "-$1.000.000"
+    ]
+   ],
+   "voz": "Jornales, abono, fumigada, la cuota del banco."
+  },
+  {
+   "tipo": "escena",
+   "voz": "Tres horas sumando. Y cada vez le da un número distinto.",
+   "fotos": [
+    "{jose} at night under a warm lamp, hand on his forehead, frustrated, a calculator and papers on the table",
+    "{marta} and {jose} arguing at the dining table at night, she points at the papers, he raises his hands"
+   ],
+   "arriba": "3 HORAS"
+  },
+  {
+   "tipo": "escena",
+   "voz": "El hijo se ríe y le muestra el celular.",
+   "fotos": [
+    "{hijo} laughing and showing his smartphone screen to {jose} at the dining table",
+    "close-up of {jose} looking at a smartphone with wide surprised eyes, eyebrows raised"
+   ]
+  },
+  {
+   "tipo": "telefono",
+   "titulo": "Mi Cuaderno Cafetero",
+   "filas": [
+    [
+     "Venta de café",
+     "+$14.800.000"
+    ],
+    [
+     "Gastos",
+     "-$6.150.000"
+    ]
+   ],
+   "total": {
+    "etiqueta": "LE QUEDÓ",
+    "valor": 8650000
+   },
+   "voz": "Cada gasto se anota en el momento. Y en un segundo sabe cuánto le quedó."
+  },
+  {
+   "tipo": "escena",
+   "voz": "Ahora Don José sabe cuánto gana. Y Doña Marta también.",
+   "fotos": [
+    "{jose} and {marta} smiling and toasting with cups of coffee on the farmhouse balcony at sunset, coffee slopes behind"
+   ]
+  },
+  {
+   "tipo": "cta",
+   "grande": "¿CUÁNTO LE QUEDÓ?",
+   "medio": "Cuentas claras en el celular",
+   "boton": "Escríbanos por WhatsApp",
+   "abajo": "312 311 4985",
+   "marca": "Mi Cuaderno Cafetero",
+   "voz": "¿Usted sabe cuánto le quedó esta cosecha? Escríbanos por WhatsApp."
+  }
+ ],
+ "visual": "dibujo"
+}
