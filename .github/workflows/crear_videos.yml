@@ -5,6 +5,8 @@ name: Crear videos
 on:
   schedule:
     - cron: "17 11 * * *"   # 11:17 UTC = 6:17 a.m. Colombia (después de las tareas de Claude de la mañana)
+    - cron: "47 11 * * *"   # 6:47 a.m. Colombia: respaldo (GitHub a veces se salta un horario)
+    - cron: "23 12 * * *"   # 7:23 a.m. Colombia: respaldo, antes del video de las 9:00
     - cron: "17 17 * * *"   # 17:17 UTC = 12:17 p.m. Colombia (por si dejaste guiones en la mañana)
   workflow_dispatch:
     inputs:
