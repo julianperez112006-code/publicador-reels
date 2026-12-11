@@ -43,8 +43,8 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
     tema = TEMAS[clave_marca]
     voz_tts = guion.get("voz_tts") or tema["voz"]
     velocidad = guion.get("velocidad", "+8%")
-    # voz clonada de Julian si hay grabación en Dropbox /voz/ (el guion puede apagarla con "voz_clonada": false)
-    referencia = motor.REFERENCIAS.get(clave_marca) if guion.get("voz_clonada", True) else None
+    # voz por defecto: es-MX-JorgeNeural (Julian, 2026-12-11). La voz clonada solo con "voz_clonada": true
+    referencia = motor.REFERENCIAS.get(clave_marca) if guion.get("voz_clonada", False) else None
     destacadas = {p.upper() for p in guion.get("destacar", [])}
     tmp = carpeta_tmp or tempfile.mkdtemp(prefix="video-")
 

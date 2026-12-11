@@ -24,12 +24,12 @@ TEMAS = {
     "cafe": {
         "fondo": ("#3B2316", "#140B07"), "acento": "#F2B24C", "acento2": "#FBF3E6",
         "rojo": "#FF5A4A", "verde": "#43B05C", "cabecera": "#3E6B30", "pantalla": "#FBF3E6",
-        "tarjeta": "#EFE3D0", "tinta": "#28190F", "voz": "es-CO-SalomeNeural",
+        "tarjeta": "#EFE3D0", "tinta": "#28190F", "voz": "es-MX-JorgeNeural",
     },
     "cartas": {
         "fondo": ("#1E2030", "#0B0C12"), "acento": "#FF6B4A", "acento2": "#F4F4F2",
         "rojo": "#FF4D4D", "verde": "#25D366", "cabecera": "#FF6B4A", "pantalla": "#FFFFFF",
-        "tarjeta": "#F3F1EE", "tinta": "#1C1C1C", "voz": "es-CO-GonzaloNeural",
+        "tarjeta": "#F3F1EE", "tinta": "#1C1C1C", "voz": "es-MX-JorgeNeural",
     },
 }
 BLANCO = (255, 255, 255); NEGRO = (12, 12, 12); AMARILLO = (255, 212, 59); WHATSAPP = (37, 211, 102)
