@@ -60,12 +60,12 @@ def anotar(db, clave, nombre_video, fecha, guion, info):
     gancho = (guion["escenas"][0].get("voz") or "").replace("|", "/")[:90]
     primera = (guion.get("copy") or "").split("\n")[0].replace("|", "/")[:70]
     lineas.append(f"| {fecha:%Y-%m-%d %H:%M} | {nombre_video} | {info['segundos']} s | "
-                  f"{'sí' if info['con_voz'] else 'no'} | {tipos} | {gancho} | {primera} |")
+                  f"{'sí' if info['con_voz'] else 'no'} | {tipos} | {info.get('transicion', '?')} | {gancho} | {primera} |")
     lineas = lineas[-LINEAS_REGISTRO:]
     texto = ("# Videos creados automáticamente (" + MARCAS[clave]["nombre"] + ")\n\n"
-             "Compara la primera línea del copy con métricas/" + clave + ".md para ver qué plantillas y ganchos funcionan.\n\n"
-             "| Publicación | Archivo | Duración | Voz | Escenas | Gancho (voz de la 1.ª escena) | 1.ª línea del copy |\n"
-             "|---|---|---|---|---|---|---|\n" + "\n".join(lineas) + "\n")
+             "Compara la primera línea del copy con métricas/" + clave + ".md para ver qué plantillas, ganchos y transiciones funcionan.\n\n"
+             "| Publicación | Archivo | Duración | Voz | Escenas | Transición | Gancho (voz de la 1.ª escena) | 1.ª línea del copy |\n"
+             "|---|---|---|---|---|---|---|---|\n" + "\n".join(lineas) + "\n")
     db.guardar_metricas(archivo, texto)
 
 

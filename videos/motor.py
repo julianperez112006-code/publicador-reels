@@ -415,6 +415,22 @@ def zoom_borroso(viejo, nuevo, p):
     return _borroso(_zoom(nuevo, 1.35 - 0.35 * e), 1 + 9 * (1 - e))
 
 
+def transicion(estilo, viejo, nuevo, p, n=0):
+    """Paso suave de una escena a otra. p: 0..1. estilo: fundido | zoom | deslizar."""
+    p = lim(p)
+    if estilo == "zoom":
+        return zoom_borroso(viejo, nuevo, p)
+    if estilo == "deslizar":  # la nueva entra deslizándose de lado (alterna izquierda/derecha)
+        e = p * p * (3 - 2 * p)
+        lado = 1 if n % 2 else -1
+        off = int(W * e)
+        lienzo = Image.new("RGB", (W, H))
+        lienzo.paste(viejo, (-off * lado, 0))
+        lienzo.paste(nuevo, ((W - off) * lado, 0))
+        return lienzo
+    return Image.blend(viejo, nuevo, suave(p))
+
+
 def degradado(arriba, abajo):
     a = np.linspace(0, 1, H)[:, None, None]
     arr = np.array(arriba)[None, None, :] * (1 - a) + np.array(abajo)[None, None, :] * a

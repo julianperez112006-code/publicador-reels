@@ -15,7 +15,10 @@ from plantillas import PLANTILLAS
 DURACION_MAXIMA = 90  # segundos; los Reels cortos funcionan mejor
 SEGUNDOS_POR_CORTE = 2.2  # con fotos: cambio de toma cada ~2,2 s (más tranquilo de ver)
 FUNDIDO_FOTOS = 0.45     # segundos que dura el fundido entre una foto y la siguiente
-FUNDIDO_ESCENAS = 0.4    # segundos que dura la transición entre escenas
+FUNDIDO_ESCENAS = 0.45   # segundos que dura la transición entre escenas
+# Transiciones suaves entre escenas. Se va rotando una por video (o el guion pide una con "transicion")
+# y queda anotada en metricas/creados-<marca>.md para ver cuál funciona mejor.
+TRANSICIONES = ("fundido", "zoom", "deslizar")
 MAXIMO_FOTOS_GUION = 45
 
 
@@ -64,6 +67,11 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
         modelo = "fichas FLUX.2" if guion.get("fichas") else imagenes.resumen()['modelo'].split('/')[-1]
         print(f"  fotos: {total_fotos} de {len(pedidas)} ({modelo})", flush=True)
 
+    transicion = guion.get("transicion")
+    if transicion not in TRANSICIONES:
+        transicion = TRANSICIONES[int(hashlib.sha1(str(guion.get("fecha", "")).encode()).hexdigest(), 16) % len(TRANSICIONES)]
+    print(f"  transición: {transicion}", flush=True)
+
     # 1) Voz y duración de cada escena
     escenas, inicio, palabras, trozos_voz, con_voz = [], 0.0, [], [], False
     for e in guion["escenas"]:
@@ -87,10 +95,7 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
         palabras += [(inicio + a, inicio + b, p) for a, b, p in tiempos]
         dibujar, ev, golpes, sacudidas = PLANTILLAS[e["tipo"]](e, dur, tema)
         fotos = fotos_escena.get(len(escenas), [])
-        # cada foto se ve una sola vez, todo su tiempo, con zoom lento (antes se repetían en primer plano
-        # y se cambiaba cada 1,4 s: se sentía acelerado). Solo si una foto tendría que durar más de
-        # ~4,5 s se parte en dos tomas.
-        cortes = (len(fotos) * (2 if dur / len(fotos) > 2 * SEGUNDOS_POR_CORTE else 1)) if fotos else 0
+        cortes = max(len(fotos), round(dur / SEGUNDOS_POR_CORTE)) if fotos else 0
         escenas.append({"inicio": inicio, "dur": dur, "dibujar": dibujar, "ev": ev,
                         "golpes": golpes, "sacudidas": sacudidas, "fotos": fotos, "cortes": cortes})
         inicio += dur
@@ -142,8 +147,8 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
         idx = max(i for i, s in enumerate(escenas) if s["inicio"] <= t + 1e-6)
         img = escena_en(idx, t)
         tl = t - escenas[idx]["inicio"]
-        if idx > 0 and tl < FUNDIDO_ESCENAS:  # transición tipo TikTok/CapCut: zoom con desenfoque
-            img = motor.zoom_borroso(escena_en(idx - 1, t), img, tl / FUNDIDO_ESCENAS)
+        if idx > 0 and tl < FUNDIDO_ESCENAS:
+            img = motor.transicion(transicion, escena_en(idx - 1, t), img, tl / FUNDIDO_ESCENAS, idx)
         d = ImageDraw.Draw(img)
         motor.dibujar_subtitulos(d, t, grupos, destacadas)
         img = motor.camara(img, t, golpes, sacudidas)
@@ -190,7 +195,7 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", temporal],
                    check=True)
     os.replace(temporal, salida)
-    return {"segundos": round(total, 1), "con_voz": con_voz, "fotos": total_fotos, "fotos_pedidas": len(pedidas)}
+    return {"segundos": round(total, 1), "con_voz": con_voz, "fotos": total_fotos, "fotos_pedidas": len(pedidas), "transicion": transicion}
 
 
 if __name__ == "__main__":

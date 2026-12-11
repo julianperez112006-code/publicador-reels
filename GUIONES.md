@@ -29,6 +29,9 @@ Si la voz no responde, el video sale igual con subtítulos y música, y llega un
 - `fecha`: hora de Colombia, mejor **en punto**. Misma regla que los `.txt` (LEEME.md).
 - `destacar` (opcional): palabras que salen en amarillo en los subtítulos.
 - `voz_tts` (opcional): por defecto cartas = `es-CO-GonzaloNeural` (hombre), café = `es-CO-SalomeNeural` (mujer).
+- `transicion` (opcional): cómo se pasa de una escena a otra: `fundido`, `zoom` (acercamiento con desenfoque
+  tipo CapCut) o `deslizar`. Si no se pone, se va rotando sola y queda anotada en `metricas/creados-<marca>.md`.
+  La tarea de la mañana compara con las métricas y, cuando una funcione claramente mejor, la pone en todos.
 - `velocidad` (opcional): `+0%` normal, `+8%` (por defecto) un poco más rápido.
 - Cada escena dura lo que dura su `voz` (mínimo 1,8 s; cámbialo con `"min": 3`). Máximo total: 90 s.
   Lo ideal: **20 a 35 segundos** y la primera escena con el gancho más fuerte.
