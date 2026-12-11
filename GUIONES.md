@@ -1,7 +1,7 @@
 # Videos automáticos (guiones → video con voz → cola)
 
 `crear_videos.py` (Actions > "Crear videos") convierte guiones en videos verticales estilo TikTok:
-voz (edge-tts, voces de Colombia), subtítulos palabra por palabra, zooms, sacudidas, efectos de
+voz (edge-tts, Jorge de México por defecto), subtítulos palabra por palabra, zooms, sacudidas, efectos de
 sonido y música. Los deja en la cola y el publicador los saca a su hora, como siempre.
 
 ## Cómo se usa
@@ -28,7 +28,12 @@ Si la voz no responde, el video sale igual con subtítulos y música, y llega un
 ```
 - `fecha`: hora de Colombia, mejor **en punto**. Misma regla que los `.txt` (LEEME.md).
 - `destacar` (opcional): palabras que salen en amarillo en los subtítulos.
-- `voz_tts` (opcional): por defecto cartas = `es-CO-GonzaloNeural` (hombre), café = `es-CO-SalomeNeural` (mujer).
+- `voz_tts` (opcional): si no se pone, se alternan `es-MX-JorgeNeural` y `es-MX-DaliaNeural` (un video cada una, por marca)
+  y queda anotada en la columna Voz de `metricas/creados-<marca>.md` para ver cuál funciona mejor.
+- `voz_clonada` (opcional): `true` usa la voz clonada de Julian (los subtítulos quedan aproximados).
+- `transicion` (opcional): cómo se pasa de una escena a otra: `fundido`, `zoom` (acercamiento con desenfoque
+  tipo CapCut) o `deslizar`. Si no se pone, se va rotando sola y queda anotada en `metricas/creados-<marca>.md`.
+  La tarea de la mañana compara con las métricas y, cuando una funcione claramente mejor, la pone en todos.
 - `velocidad` (opcional): `+0%` normal, `+8%` (por defecto) un poco más rápido.
 - Cada escena dura lo que dura su `voz` (mínimo 1,8 s; cámbialo con `"min": 3`). Máximo total: 90 s.
   Lo ideal: **20 a 35 segundos** y la primera escena con el gancho más fuerte.

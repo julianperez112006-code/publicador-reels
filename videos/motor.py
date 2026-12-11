@@ -24,12 +24,12 @@ TEMAS = {
     "cafe": {
         "fondo": ("#3B2316", "#140B07"), "acento": "#F2B24C", "acento2": "#FBF3E6",
         "rojo": "#FF5A4A", "verde": "#43B05C", "cabecera": "#3E6B30", "pantalla": "#FBF3E6",
-        "tarjeta": "#EFE3D0", "tinta": "#28190F", "voz": "es-CO-SalomeNeural",
+        "tarjeta": "#EFE3D0", "tinta": "#28190F", "voz": "es-MX-JorgeNeural",
     },
     "cartas": {
         "fondo": ("#1E2030", "#0B0C12"), "acento": "#FF6B4A", "acento2": "#F4F4F2",
         "rojo": "#FF4D4D", "verde": "#25D366", "cabecera": "#FF6B4A", "pantalla": "#FFFFFF",
-        "tarjeta": "#F3F1EE", "tinta": "#1C1C1C", "voz": "es-CO-GonzaloNeural",
+        "tarjeta": "#F3F1EE", "tinta": "#1C1C1C", "voz": "es-MX-JorgeNeural",
     },
 }
 BLANCO = (255, 255, 255); NEGRO = (12, 12, 12); AMARILLO = (255, 212, 59); WHATSAPP = (37, 211, 102)
@@ -367,11 +367,11 @@ def camara(img, t, golpes, sacudidas):
     z = 1.0
     for tg in golpes:
         if t >= tg:
-            z += 0.09 * math.exp(-(t - tg) * 9)
+            z += 0.04 * math.exp(-(t - tg) * 5)  # empujoncito suave (antes 0.09: se veía brusco)
     dx = dy = 0.0
     for ts in sacudidas:
         if ts <= t < ts + 0.35:
-            a = 22 * (1 - (t - ts) / 0.35)
+            a = 10 * (1 - (t - ts) / 0.35)
             dx += a * math.sin(t * 97); dy += a * math.cos(t * 83)
     if z < 1.002 and dx == 0 and dy == 0:
         return img
@@ -385,6 +385,50 @@ def destello(img, t, destellos):
         if tf <= t < tf + 0.14:
             img = Image.blend(img, Image.new("RGB", (W, H), BLANCO), 0.7 * (1 - (t - tf) / 0.14))
     return img
+
+
+def _borroso(img, f):
+    if f <= 1.5:
+        return img
+    return img.resize((max(1, int(W / f)), max(1, int(H / f))), Image.BILINEAR).resize((W, H), Image.BILINEAR)
+
+
+def _zoom(img, z):
+    if z <= 1.001:
+        return img
+    cw, ch = W / z, H / z
+    x0, y0 = (W - cw) / 2, (H - ch) / 2
+    return img.crop((int(x0), int(y0), int(x0 + cw), int(y0 + ch))).resize((W, H), Image.BILINEAR)
+
+
+def zoom_borroso(viejo, nuevo, p):
+    """Transición "zoom in" de CapCut: la escena que se va se acerca y se desenfoca, y la nueva llega
+    desde ese acercamiento hasta enfocarse. p: 0..1."""
+    p = lim(p)
+    if p < 0.5:
+        q = p / 0.5
+        e = q * q
+        img = _borroso(_zoom(viejo, 1 + 0.35 * e), 1 + 9 * e)
+        return Image.blend(img, nuevo, 0.0) if q < 0.8 else Image.blend(img, _borroso(_zoom(nuevo, 1.35), 10), (q - 0.8) / 0.2 * 0.5)
+    q = (p - 0.5) / 0.5
+    e = 1 - (1 - q) ** 3
+    return _borroso(_zoom(nuevo, 1.35 - 0.35 * e), 1 + 9 * (1 - e))
+
+
+def transicion(estilo, viejo, nuevo, p, n=0):
+    """Paso suave de una escena a otra. p: 0..1. estilo: fundido | zoom | deslizar."""
+    p = lim(p)
+    if estilo == "zoom":
+        return zoom_borroso(viejo, nuevo, p)
+    if estilo == "deslizar":  # la nueva entra deslizándose de lado (alterna izquierda/derecha)
+        e = p * p * (3 - 2 * p)
+        lado = 1 if n % 2 else -1
+        off = int(W * e)
+        lienzo = Image.new("RGB", (W, H))
+        lienzo.paste(viejo, (-off * lado, 0))
+        lienzo.paste(nuevo, ((W - off) * lado, 0))
+        return lienzo
+    return Image.blend(viejo, nuevo, suave(p))
 
 
 def degradado(arriba, abajo):
