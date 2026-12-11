@@ -12,6 +12,7 @@ import traceback
 import uuid
 from datetime import datetime
 
+import carrusel
 import meta
 import tiktok_youtube
 from comun import MARCAS, ZONA_COLOMBIA, ErrorRed, abrir_issue, limpio, log
@@ -430,6 +431,19 @@ def main():
             abrir_issue(f"Error inesperado en el publicador ({clave})",
                         f"```\n{limpio(traceback.format_exc())[-1500:]}\n```",
                         prefijo_dedup=f"Error inesperado en el publicador ({clave})")
+
+    # Carruseles: después de todos los videos, para que un problema suyo no los retrase.
+    for clave, cfg in MARCAS.items():
+        try:
+            carrusel.procesar_marca(db, estado, guardar, clave, cfg, ahora, simulacro,
+                                    comprobar_meta, leer_txt, INICIO + MINUTOS_PARA_NUEVOS * 60)
+        except ErrorRed as e:
+            log(f"[{clave}] Sin conexión (carruseles): {e}")
+        except Exception:
+            log(f"[{clave}] Error inesperado en carruseles:\n{limpio(traceback.format_exc())}")
+            abrir_issue(f"Error inesperado en carruseles ({clave})",
+                        f"```\n{limpio(traceback.format_exc())[-1500:]}\n```",
+                        prefijo_dedup=f"Error inesperado en carruseles ({clave})")
 
     # Al final, para no retrasar ningún Facebook/Instagram mientras Buffer publica.
     if not simulacro:

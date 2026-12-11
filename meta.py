@@ -1,4 +1,5 @@
 """Facebook (Reels en Página) e Instagram (Reels) con la Graph API de Meta."""
+import json
 import time
 import urllib.parse
 
@@ -70,7 +71,7 @@ def ig_crear_contenedor(cfg, token, link, copy):
     return r["id"]
 
 
-def ig_esperar(token, contenedor):
+def ig_esperar(token, contenedor, que="el video"):
     inicio = time.time()
     while True:
         r = _llamar("GET", contenedor, token, params={"fields": "status_code,status"})
@@ -78,9 +79,9 @@ def ig_esperar(token, contenedor):
         if codigo == "FINISHED":
             return
         if codigo in ("ERROR", "EXPIRED"):
-            raise ErrorPublicacion(f"Instagram no pudo procesar el video ({codigo}: {r.get('status', '')})", True)
+            raise ErrorPublicacion(f"Instagram no pudo procesar {que} ({codigo}: {r.get('status', '')})", True)
         if time.time() - inicio > LIMITE_ESPERA:
-            raise ErrorPublicacion("Instagram tardó demasiado en procesar el video.", True)
+            raise ErrorPublicacion(f"Instagram tardó demasiado en procesar {que}.", True)
         time.sleep(ESPERA_ENTRE_CONSULTAS)
 
 
@@ -89,6 +90,34 @@ def ig_publicar(cfg, token, contenedor):
         return _llamar("POST", f"{cfg['ig_id']}/media_publish", token, form={"creation_id": contenedor})["id"]
     except ErrorApi as e:
         raise ErrorPublicacion(f"Instagram: {e}", False) from None
+
+
+# ---------- Carruseles ----------
+def ig_crear_item(cfg, token, link):
+    return _llamar("POST", f"{cfg['ig_id']}/media", token, form={
+        "image_url": link, "is_carousel_item": "true"})["id"]
+
+
+def ig_crear_carrusel(cfg, token, hijos, copy):
+    return _llamar("POST", f"{cfg['ig_id']}/media", token, form={
+        "media_type": "CAROUSEL", "children": ",".join(hijos), "caption": copy})["id"]
+
+
+def fb_subir_foto(cfg, token, link):
+    """Sube una foto a la Página SIN publicarla."""
+    return _llamar("POST", f"{cfg['page_id']}/photos", token, form={"url": link, "published": "false"})["id"]
+
+
+def fb_publicar_fotos(cfg, token, fotos, copy, visible=True):
+    """Una sola publicación con varias fotos. visible=False la deja oculta (solo para pruebas)."""
+    form = {"message": copy, "published": "true" if visible else "false"}
+    for i, foto in enumerate(fotos):
+        form[f"attached_media[{i}]"] = json.dumps({"media_fbid": foto})
+    return _llamar("POST", f"{cfg['page_id']}/feed", token, form=form)["id"]
+
+
+def borrar(token, objeto):
+    _llamar("DELETE", objeto, token)
 
 
 # ---------- Facebook ----------

@@ -1,8 +1,12 @@
-name: Prueba de Buffer (borradores)
+name: Pruebas (Buffer o carrusel)
 
-# Solo se ejecuta a mano. No publica nada: crea borradores en Buffer. Ver PRUEBA-R2.md.
+# Solo se ejecuta a mano. No publica nada. Ver PRUEBA-R2.md y LEEME.md (Carruseles).
 on:
   workflow_dispatch:
+    inputs:
+      que:
+        description: "buffer = borradores en Buffer; carrusel = preparar el de /cartas/pruebas sin publicarlo"
+        default: "buffer"
 
 concurrency:
   group: prueba-buffer
@@ -17,7 +21,19 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+      - name: Probar un carrusel sin publicarlo
+        if: inputs.que == 'carrusel'
+        run: python3 prueba_carrusel.py
+        env:
+          PYTHONUNBUFFERED: "1"
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+          META_TOKEN_CAFE: ${{ secrets.META_TOKEN_CAFE }}
+          META_TOKEN_CARTAS: ${{ secrets.META_TOKEN_CARTAS }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
       - name: Probar el enlace de R2 con borradores
+        if: inputs.que != 'carrusel'
         run: python3 prueba_buffer.py
         env:
           PYTHONUNBUFFERED: "1"

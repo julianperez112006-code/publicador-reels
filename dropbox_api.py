@@ -48,14 +48,14 @@ class Dropbox:
             raise ErrorDropbox(limpio(f"Dropbox {ruta}: {datos.get('error_summary') or datos}"))
         return datos
 
-    def listar(self, carpeta):
-        """Solo archivos (no subcarpetas) de la carpeta."""
+    def listar(self, carpeta, tipo="file"):
+        """Solo archivos de la carpeta (o solo subcarpetas, con tipo="folder")."""
         r = self._rpc("files/list_folder", {"path": carpeta})
         entradas = list(r["entries"])
         while r.get("has_more"):
             r = self._rpc("files/list_folder/continue", {"cursor": r["cursor"]})
             entradas += r["entries"]
-        return [e for e in entradas if e.get(".tag") == "file"]
+        return [e for e in entradas if e.get(".tag") == tipo]
 
     def descargar(self, ruta):
         estado, _, c = http("POST", "https://content.dropboxapi.com/2/files/download",

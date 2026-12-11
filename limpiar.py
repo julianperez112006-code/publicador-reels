@@ -55,6 +55,11 @@ def main():
             for e in borrables:
                 db.borrar(e["path_lower"])
             log(f"[{clave}] Limpieza: {len(borrables)} archivo(s) borrados de {carpeta}.")
+            carruseles = db.listar(carpeta, "folder")
+            for e in carruseles:
+                db.borrar(e["path_lower"])
+            if carruseles:
+                log(f"[{clave}] Limpieza: {len(carruseles)} carrusel(es) borrados de {carpeta}.")
             if len(borrables) < len(archivos):
                 log(f"[{clave}] {len(archivos) - len(borrables)} video(s) se conservan: Buffer no ha confirmado.")
         except Exception as e:
