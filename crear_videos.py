@@ -52,6 +52,19 @@ def leer_guion(contenido):
     return guion, fecha, copy
 
 
+VOCES = ("es-MX-JorgeNeural", "es-MX-DaliaNeural")  # se alternan: un video con una y el siguiente con la otra
+
+
+def siguiente_voz(db, clave):
+    """La voz contraria a la del último video anotado en metricas/creados-<marca>.md."""
+    try:
+        filas = [l for l in db.leer_metricas(f"creados-{clave}.md").splitlines() if l.startswith("| 20")]
+    except Exception:
+        filas = []
+    ultima = filas[-1] if filas else ""
+    return VOCES[0] if "| Dalia |" in ultima else VOCES[1] if "| Jorge |" in ultima else VOCES[0]
+
+
 def anotar(db, clave, nombre_video, fecha, guion, info):
     archivo = f"creados-{clave}.md"
     previo = db.leer_metricas(archivo)
@@ -60,7 +73,7 @@ def anotar(db, clave, nombre_video, fecha, guion, info):
     gancho = (guion["escenas"][0].get("voz") or "").replace("|", "/")[:90]
     primera = (guion.get("copy") or "").split("\n")[0].replace("|", "/")[:70]
     lineas.append(f"| {fecha:%Y-%m-%d %H:%M} | {nombre_video} | {info['segundos']} s | "
-                  f"{'sí' if info['con_voz'] else 'no'} | {tipos} | {info.get('transicion', '?')} | {gancho} | {primera} |")
+                  f"{info.get('voz', 'sí' if info['con_voz'] else 'no')} | {tipos} | {info.get('transicion', '?')} | {gancho} | {primera} |")
     lineas = lineas[-LINEAS_REGISTRO:]
     texto = ("# Videos creados automáticamente (" + MARCAS[clave]["nombre"] + ")\n\n"
              "Compara la primera línea del copy con métricas/" + clave + ".md para ver qué plantillas, ganchos y transiciones funcionan.\n\n"
@@ -78,6 +91,8 @@ def procesar(db, clave, entrada):
         with tempfile.TemporaryDirectory(prefix="video-") as tmp:
             salida = os.path.join(tmp, "final.mp4")
             log(f"[{clave}] Armando {nombre} ...")
+            if not guion.get("voz_tts") and not guion.get("voz_clonada"):
+                guion["voz_tts"] = siguiente_voz(db, clave)
             info = armar_video(guion, clave, salida, tmp)
             with open(salida, "rb") as f:
                 datos = f.read()

@@ -28,7 +28,8 @@ Si la voz no responde, el video sale igual con subtítulos y música, y llega un
 ```
 - `fecha`: hora de Colombia, mejor **en punto**. Misma regla que los `.txt` (LEEME.md).
 - `destacar` (opcional): palabras que salen en amarillo en los subtítulos.
-- `voz_tts` (opcional): por defecto `es-MX-JorgeNeural` en las dos marcas (subtítulos exactos palabra por palabra).
+- `voz_tts` (opcional): si no se pone, se alternan `es-MX-JorgeNeural` y `es-MX-DaliaNeural` (un video cada una, por marca)
+  y queda anotada en la columna Voz de `metricas/creados-<marca>.md` para ver cuál funciona mejor.
 - `voz_clonada` (opcional): `true` usa la voz clonada de Julian (los subtítulos quedan aproximados).
 - `transicion` (opcional): cómo se pasa de una escena a otra: `fundido`, `zoom` (acercamiento con desenfoque
   tipo CapCut) o `deslizar`. Si no se pone, se va rotando sola y queda anotada en `metricas/creados-<marca>.md`.

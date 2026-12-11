@@ -195,7 +195,8 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", temporal],
                    check=True)
     os.replace(temporal, salida)
-    return {"segundos": round(total, 1), "con_voz": con_voz, "fotos": total_fotos, "fotos_pedidas": len(pedidas), "transicion": transicion}
+    return {"segundos": round(total, 1), "con_voz": con_voz, "fotos": total_fotos, "fotos_pedidas": len(pedidas), "transicion": transicion,
+            "voz": ("clonada" if referencia else voz_tts.split("-")[2].replace("Neural", "")) if con_voz else "no"}
 
 
 if __name__ == "__main__":
