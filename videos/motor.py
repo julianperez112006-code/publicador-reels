@@ -387,6 +387,34 @@ def destello(img, t, destellos):
     return img
 
 
+def _borroso(img, f):
+    if f <= 1.5:
+        return img
+    return img.resize((max(1, int(W / f)), max(1, int(H / f))), Image.BILINEAR).resize((W, H), Image.BILINEAR)
+
+
+def _zoom(img, z):
+    if z <= 1.001:
+        return img
+    cw, ch = W / z, H / z
+    x0, y0 = (W - cw) / 2, (H - ch) / 2
+    return img.crop((int(x0), int(y0), int(x0 + cw), int(y0 + ch))).resize((W, H), Image.BILINEAR)
+
+
+def zoom_borroso(viejo, nuevo, p):
+    """Transición "zoom in" de CapCut: la escena que se va se acerca y se desenfoca, y la nueva llega
+    desde ese acercamiento hasta enfocarse. p: 0..1."""
+    p = lim(p)
+    if p < 0.5:
+        q = p / 0.5
+        e = q * q
+        img = _borroso(_zoom(viejo, 1 + 0.35 * e), 1 + 9 * e)
+        return Image.blend(img, nuevo, 0.0) if q < 0.8 else Image.blend(img, _borroso(_zoom(nuevo, 1.35), 10), (q - 0.8) / 0.2 * 0.5)
+    q = (p - 0.5) / 0.5
+    e = 1 - (1 - q) ** 3
+    return _borroso(_zoom(nuevo, 1.35 - 0.35 * e), 1 + 9 * (1 - e))
+
+
 def degradado(arriba, abajo):
     a = np.linspace(0, 1, H)[:, None, None]
     arr = np.array(arriba)[None, None, :] * (1 - a) + np.array(abajo)[None, None, :] * a

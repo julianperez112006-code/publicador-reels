@@ -1,0 +1,42 @@
+{
+ "fecha": "2026-12-11 15:00",
+ "copy": "Prueba de transiciones suaves",
+ "visual": "real",
+ "destacar": [
+  "LUPA",
+  "3D"
+ ],
+ "personajes": {
+  "gloria": "a Colombian woman in her late sixties, short fluffy white hair, gold-framed glasses, beige knitted shawl over a lilac blouse, pearl necklace"
+ },
+ "escenas": [
+  {
+   "tipo": "escena",
+   "arriba": "NECESITÓ LUPA",
+   "fotos": [
+    "extreme close-up of {gloria} squinting through a big magnifying glass at a laminated menu, elegant Bogotá restaurant at night, warm hanging bulbs, no text",
+    "{gloria} holding the laminated menu at arm's length, confused, elegant Bogotá restaurant at night, no text"
+   ],
+   "voz": "Doña Gloria necesitó una lupa para leer la carta."
+  },
+  {
+   "tipo": "escena",
+   "fotos": [
+    "{gloria} scanning a small QR code on the table with her smartphone, curious smile, elegant Bogotá restaurant at night, no text",
+    "{gloria} with wide amazed eyes looking at her phone, a juicy beef tenderloin glowing on the screen, no text"
+   ],
+   "voz": "Escaneó el QR y vio el lomo en tres D, encima de la mesa."
+  },
+  {
+   "tipo": "escena",
+   "centro": "Pidió dos.",
+   "fotos": [
+    "two beef tenderloins and a bottle of red wine served in front of {gloria}, festive warm light, no text"
+   ],
+   "voz": "Y pidió dos, con vino."
+  }
+ ],
+ "voz_tts": "es-MX-JorgeNeural",
+ "voz_clonada": false,
+ "velocidad": "+10%"
+}
