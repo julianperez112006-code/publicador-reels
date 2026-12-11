@@ -367,11 +367,11 @@ def camara(img, t, golpes, sacudidas):
     z = 1.0
     for tg in golpes:
         if t >= tg:
-            z += 0.09 * math.exp(-(t - tg) * 9)
+            z += 0.04 * math.exp(-(t - tg) * 5)  # empujoncito suave (antes 0.09: se veía brusco)
     dx = dy = 0.0
     for ts in sacudidas:
         if ts <= t < ts + 0.35:
-            a = 22 * (1 - (t - ts) / 0.35)
+            a = 10 * (1 - (t - ts) / 0.35)
             dx += a * math.sin(t * 97); dy += a * math.cos(t * 83)
     if z < 1.002 and dx == 0 and dy == 0:
         return img

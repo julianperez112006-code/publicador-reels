@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 
 import numpy as np
-from PIL import ImageDraw
+from PIL import Image, ImageDraw
 
 import imagenes
 import motor
@@ -13,7 +13,9 @@ from motor import FPS, H, SR, TEMAS, W, hexc
 from plantillas import PLANTILLAS
 
 DURACION_MAXIMA = 90  # segundos; los Reels cortos funcionan mejor
-SEGUNDOS_POR_CORTE = 1.4  # con fotos: cambio de toma cada ~1,4 s
+SEGUNDOS_POR_CORTE = 2.2  # con fotos: cambio de toma cada ~2,2 s (más tranquilo de ver)
+FUNDIDO_FOTOS = 0.45     # segundos que dura el fundido entre una foto y la siguiente
+FUNDIDO_ESCENAS = 0.5    # segundos que dura el fundido entre escenas
 MAXIMO_FOTOS_GUION = 45
 
 
@@ -86,8 +88,6 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
         dibujar, ev, golpes, sacudidas = PLANTILLAS[e["tipo"]](e, dur, tema)
         fotos = fotos_escena.get(len(escenas), [])
         cortes = max(len(fotos), round(dur / SEGUNDOS_POR_CORTE)) if fotos else 0
-        if cortes > 1:
-            golpes = golpes + [k * dur / cortes for k in range(1, cortes)]
         escenas.append({"inicio": inicio, "dur": dur, "dibujar": dibujar, "ev": ev,
                         "golpes": golpes, "sacudidas": sacudidas, "fotos": fotos, "cortes": cortes})
         inicio += dur
@@ -100,11 +100,11 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
         raise ErrorGuion(f"El video dura {total:.0f} s; el máximo es {DURACION_MAXIMA} s. Acorta la voz.")
 
     # 2) Momentos globales de efectos
-    eventos, golpes, sacudidas, destellos = [], [], [], []
+    eventos, golpes, sacudidas = [], [], []
     for i, s in enumerate(escenas):
         o = s["inicio"]
         if i > 0:
-            destellos.append(o); eventos.append((o, "whoosh"))
+            eventos.append((o, "whoosh"))
         eventos += [(o + t, k) for t, k in s["ev"]]
         golpes += [o + t for t in s["golpes"]]
         sacudidas += [o + t for t in s["sacudidas"]]
@@ -112,23 +112,38 @@ def armar_video(guion, clave_marca, salida, carpeta_tmp=None):
     fondo = motor.degradado(hexc(tema["fondo"][0]), hexc(tema["fondo"][1]))
     color_barra = hexc(tema["acento"])
 
-    def fotograma(t):
-        idx = max(i for i, s in enumerate(escenas) if s["inicio"] <= t + 1e-6)
+    def foto_de(s, idx, k, tl, largo):
+        n = len(s["fotos"])
+        variante = "abierta" if (k // n) % 2 == 0 else "cerca"
+        # el movimiento sigue un poco más allá del corte para que el fundido no se congele
+        return motor.fondo_foto(s["fotos"][k % n], (tl - k * largo) / (largo + FUNDIDO_FOTOS), variante,
+                                1 if (k + idx) % 2 else -1)
+
+    def escena_en(idx, t):
+        """La escena idx dibujada en el tiempo t (fondo + sus textos), sin subtítulos."""
         s = escenas[idx]
         tl = t - s["inicio"]
         if s["fotos"]:
             largo = s["dur"] / s["cortes"]
-            k = min(s["cortes"] - 1, int(tl / largo))
-            n = len(s["fotos"])
-            variante = "abierta" if (k // n) % 2 == 0 else "cerca"
-            img = motor.fondo_foto(s["fotos"][k % n], (tl - k * largo) / largo, variante, 1 if (k + idx) % 2 else -1)
+            k = max(0, min(s["cortes"] - 1, int(tl / largo)))
+            img = foto_de(s, idx, k, tl, largo)
+            dentro = tl - k * largo
+            if k > 0 and dentro < FUNDIDO_FOTOS:  # fundido suave entre fotos, sin cortes bruscos
+                img = Image.blend(foto_de(s, idx, k - 1, tl, largo), img, motor.suave(dentro / FUNDIDO_FOTOS))
         else:
             img = fondo.copy()
+        s["dibujar"](img, ImageDraw.Draw(img), tl)
+        return img
+
+    def fotograma(t):
+        idx = max(i for i, s in enumerate(escenas) if s["inicio"] <= t + 1e-6)
+        img = escena_en(idx, t)
+        tl = t - escenas[idx]["inicio"]
+        if idx > 0 and tl < FUNDIDO_ESCENAS:  # fundido entre escenas (antes: destello blanco)
+            img = Image.blend(escena_en(idx - 1, t), img, motor.suave(tl / FUNDIDO_ESCENAS))
         d = ImageDraw.Draw(img)
-        s["dibujar"](img, d, t - s["inicio"])
         motor.dibujar_subtitulos(d, t, grupos, destacadas)
         img = motor.camara(img, t, golpes, sacudidas)
-        img = motor.destello(img, t, destellos)
         ImageDraw.Draw(img).rectangle((0, 0, W * t / total, 12), fill=color_barra)
         return img
 
