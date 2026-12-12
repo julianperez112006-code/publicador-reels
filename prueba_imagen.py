@@ -19,6 +19,14 @@ from publicar import comprobar_meta, leer_txt
 NOMBRE = "imagen-prueba"
 
 
+def _existe(token, objeto):
+    try:
+        meta._llamar("GET", objeto, token, params={"fields": "id"})
+        return True
+    except meta.ErrorMeta:
+        return False
+
+
 def main():
     clave = os.environ.get("MARCA", "cartas")
     cfg = MARCAS[clave]
@@ -68,8 +76,14 @@ def main():
             log(f"Facebook: PROBLEMA. {limpio(e)}")
             resultado = 1
     finally:
-        carrusel.borrar_de_facebook(token, creados)
-        log(f"Facebook: borrado lo oculto ({len(creados)} elementos).")
+        # La publicación va primero: al borrarla, Facebook puede llevarse también la foto.
+        for objeto in creados:
+            if _existe(token, objeto):
+                carrusel.borrar_de_facebook(token, [objeto])
+        quedan = sum(_existe(token, objeto) for objeto in creados)
+        log(f"Facebook: se crearon {len(creados)} elementos ocultos; quedan sin borrar: {quedan}.")
+        if quedan:
+            resultado = 1
         imagen._recoger_jpg(db, clave, foto)
 
     log("RESULTADO: " + ("todo bien" if resultado == 0 else "hubo problemas"))
