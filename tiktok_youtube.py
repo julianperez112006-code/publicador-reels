@@ -7,8 +7,13 @@ Tampoco se reintenta un envío: así nunca se publica dos veces.
 En estado["buffer"] queda anotado cada video hasta que Buffer confirma el resultado:
   {ruta_en_publicados: {marca, video, programada, creado, redes: {servicio: id_en_buffer}}}
 Un id en None significa "se está enviando".
+
+YouTube tiene tope diario: como mucho TOPE_YOUTUBE videos por marca en 24 horas. Los que pasan del
+tope salen en las otras redes y se quedan sin YouTube, sin Issue. En estado["youtube"][marca] quedan
+las horas de los envíos que cuentan.
 """
 import os
+import re
 import time
 import uuid
 
@@ -20,6 +25,26 @@ from comun import BUFFER_AVISAR_DESDE, BUFFER_VENCE, MARCAS, RETENCION_BUFFER, a
 ESPERAS = (30, 30, 45, 60, 60)  # segundos entre consultas de confirmación (máx. ~4 min)
 
 _canales = {}  # por marca, para no gastar cupo repitiendo la consulta en la misma revisión
+
+TOPE_YOUTUBE = 2  # videos por marca en YouTube
+# "Por día": YouTube no cuenta desde medianoche, cuenta las últimas 24 horas. Los 10 minutos de margen
+# son para que el video de la misma hora del día siguiente sí entre.
+VENTANA_YOUTUBE = 24 * 3600 - 10 * 60
+# Los dos textos con los que Buffer dice que se llegó al tope diario del canal.
+_TOPE_ALCANZADO = re.compile(r"daily posting limit|maximum number of posts\b.*\bin a day", re.I | re.S)
+
+
+def _usos_youtube(estado, clave, ahora):
+    """Horas de los envíos a YouTube de esta marca que todavía cuentan para el tope."""
+    todos = estado.setdefault("youtube", {})
+    todos[clave] = [t for t in todos.get(clave, []) if ahora - t < VENTANA_YOUTUBE]
+    return todos[clave]
+
+
+def redes_para(estado, clave, ahora):
+    """Redes a las que va este video: YouTube solo si no se llegó al tope."""
+    cabe = len(_usos_youtube(estado, clave, ahora)) < TOPE_YOUTUBE
+    return [s for s in REDES if s != "youtube" or cabe]
 
 
 def _llave(cfg):
@@ -82,6 +107,11 @@ def avisar_renovacion(hoy):
 
 
 # ---------------------------------------------------------------- enviar
+def _contar_youtube(estado, clave, entrada):
+    entrada["youtube_en"] = time.time()
+    estado["youtube"][clave].append(entrada["youtube_en"])
+
+
 def _quitar_si_vacia(pendientes, ruta):
     if not pendientes.get(ruta, {}).get("redes"):
         pendientes.pop(ruta, None)
@@ -103,8 +133,11 @@ def _copiar_a_r2(db, entrada, guardar, clave, ruta):
 def enviar(db, estado, guardar, clave, cfg, ruta, video, copy, programada):
     """Publica YA en TikTok y YouTube de esta marca. 'ruta' es el video dentro de /publicados."""
     cuando = f"{programada:%Y-%m-%d %H:%M}"
+    redes = redes_para(estado, clave, time.time())
+    if "youtube" not in redes:
+        log(f"[{clave}] {video}: sin YouTube, ya van {TOPE_YOUTUBE} en las últimas 24 horas.")
     entrada = {"marca": clave, "video": video, "programada": cuando, "creado": time.time(),
-               "redes": {servicio: None for servicio in REDES}}
+               "redes": {servicio: None for servicio in redes}}
     try:
         estado["buffer"][ruta] = entrada
         guardar()  # anotado antes de enviar; además la limpieza de las 4 a.m. no lo borra aún
@@ -114,17 +147,24 @@ def enviar(db, estado, guardar, clave, cfg, ruta, video, copy, programada):
             _canales[clave] = buffer_api.listar_canales(llave)
         enlace = _copiar_a_r2(db, entrada, guardar, clave, ruta)
 
-        for servicio in REDES:
+        for servicio in redes:
             try:
                 canal = buffer_api.elegir_canal(_canales[clave], servicio)
                 datos = buffer_api.datos_publicacion(
                     servicio, canal["id"], copy, enlace, video.rpartition(".")[0] or video)
                 entrada["redes"][servicio] = buffer_api.crear_publicacion(llave, datos)
+                if servicio == "youtube":
+                    _contar_youtube(estado, clave, entrada)
                 log(f"[{clave}] {video}: enviado a {REDES[servicio]} "
                     f"({buffer_api.nombre_canal(canal)}) por Buffer.")
             except Exception as e:
                 incierto = e.incierto if isinstance(e, ErrorBuffer) else True
-                _avisar(clave, video, cuando, [servicio], _motivo(e, cfg), incierto)
+                if servicio == "youtube" and _TOPE_ALCANZADO.search(str(e)):
+                    log(f"[{clave}] {video}: YouTube llegó a su tope diario; queda sin YouTube.")
+                else:
+                    if servicio == "youtube" and incierto:
+                        _contar_youtube(estado, clave, entrada)  # pudo salir: cuenta
+                    _avisar(clave, video, cuando, [servicio], _motivo(e, cfg), incierto)
                 del entrada["redes"][servicio]
             guardar()
     except Exception as e:
@@ -142,8 +182,9 @@ def enviar(db, estado, guardar, clave, cfg, ruta, video, copy, programada):
 
 
 # ---------------------------------------------------------------- confirmar
-def _consultar(pendientes):
+def _consultar(estado):
     """Una consulta por marca. Quita lo que ya tiene resultado y avisa lo que falló."""
+    pendientes = estado["buffer"]
     for clave, cfg in MARCAS.items():
         ids = [post for d in pendientes.values() if d["marca"] == clave for post in d["redes"].values()]
         if not ids:
@@ -163,7 +204,14 @@ def _consultar(pendientes):
                     log(f"[{clave}] {d['video']}: publicado en {REDES[servicio]}. {r.get('externalLink') or ''}")
                 elif situacion in ("error", "draft", "needs_approval"):
                     detalle = (r.get("error") or {}).get("message") or f"quedó en estado '{situacion}'"
-                    _avisar(clave, d["video"], d["programada"], [servicio], limpio(f"Buffer: {detalle}"))
+                    if servicio == "youtube" and situacion == "error":  # no salió: no cuenta para el tope
+                        usos = estado.get("youtube", {}).get(clave, [])
+                        if d.get("youtube_en") in usos:
+                            usos.remove(d["youtube_en"])
+                    if servicio == "youtube" and _TOPE_ALCANZADO.search(detalle):
+                        log(f"[{clave}] {d['video']}: YouTube llegó a su tope diario; queda sin YouTube.")
+                    else:
+                        _avisar(clave, d["video"], d["programada"], [servicio], limpio(f"Buffer: {detalle}"))
                 else:
                     continue  # scheduled / sending: todavía en camino
                 del d["redes"][servicio]
@@ -190,11 +238,11 @@ def _confirmar(estado, guardar, inicio_revision):
     if hay_nuevos():
         for espera in ESPERAS:
             time.sleep(espera)
-            _consultar(pendientes)
+            _consultar(estado)
             if not hay_nuevos():
                 break
     else:
-        _consultar(pendientes)
+        _consultar(estado)
 
     for ruta, d in list(pendientes.items()):
         if time.time() - d["creado"] >= RETENCION_BUFFER:
@@ -235,8 +283,24 @@ def _probar_r2(clave):
         log(f"[{clave}] R2: PROBLEMA. {limpio(e)}")
 
 
-def comprobar_simulacro(clave, cfg):
-    """No publica nada: prueba R2, la llave de Buffer y muestra los canales."""
+def _ensayar_tope(clave, estado):
+    """Muestra qué pasaría con varios videos seguidos, sin enviar nada ni tocar la memoria real."""
+    ahora = time.time()
+    copia = {"youtube": {clave: list(estado.get("youtube", {}).get(clave, []))}}
+    van = len(_usos_youtube(copia, clave, ahora))
+    pasos = []
+    for numero in range(1, TOPE_YOUTUBE + 2):
+        redes = redes_para(copia, clave, ahora)
+        pasos.append(f"video {numero} -> {' y '.join(REDES[s] for s in redes)}")
+        if "youtube" in redes:
+            copia["youtube"][clave].append(ahora)
+    log(f"[{clave}] Tope de YouTube: {TOPE_YOUTUBE} en 24 horas; contados ahora: {van}. "
+        f"Ensayo de videos seguidos (además de Facebook e Instagram): {'; '.join(pasos)}.")
+
+
+def comprobar_simulacro(clave, cfg, estado):
+    """No publica nada: prueba R2, la llave de Buffer, muestra los canales y ensaya el tope de YouTube."""
+    _ensayar_tope(clave, estado)
     _probar_r2(clave)
     try:
         canales = buffer_api.listar_canales(_llave(cfg))

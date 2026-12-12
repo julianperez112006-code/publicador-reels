@@ -320,7 +320,7 @@ def procesar_marca(db, estado, guardar, clave, cfg, ahora, simulacro):
     token = comprobar_meta(clave, cfg)
     if simulacro:
         log(f"[{clave}] Llaves de Meta: {'OK' if token else 'CON PROBLEMAS (ver arriba)'}")
-        tiktok_youtube.comprobar_simulacro(clave, cfg)
+        tiktok_youtube.comprobar_simulacro(clave, cfg, estado)
 
     cola = f"/{clave}/cola"
     archivos = db.listar(cola)
