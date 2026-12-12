@@ -48,14 +48,14 @@ class Dropbox:
             raise ErrorDropbox(limpio(f"Dropbox {ruta}: {datos.get('error_summary') or datos}"))
         return datos
 
-    def listar(self, carpeta):
-        """Solo archivos (no subcarpetas) de la carpeta."""
+    def listar(self, carpeta, tipo="file"):
+        """Solo archivos de la carpeta (o solo subcarpetas, con tipo="folder")."""
         r = self._rpc("files/list_folder", {"path": carpeta})
         entradas = list(r["entries"])
         while r.get("has_more"):
             r = self._rpc("files/list_folder/continue", {"cursor": r["cursor"]})
             entradas += r["entries"]
-        return [e for e in entradas if e.get(".tag") == "file"]
+        return [e for e in entradas if e.get(".tag") == tipo]
 
     def descargar(self, ruta):
         estado, _, c = http("POST", "https://content.dropboxapi.com/2/files/download",
@@ -75,6 +75,32 @@ class Dropbox:
         if ".." in ruta or not ruta.lower().startswith(CARPETAS_BORRABLES):
             raise ErrorDropbox(f"Borrado bloqueado: {ruta} no está dentro de una carpeta 'publicados'.")
         self._rpc("files/delete_v2", {"path": ruta})
+
+    # --- carruseles: láminas PNG pasadas a JPG, en <carpeta>/_jpg/ ---
+    def _carpeta_jpg(self, carpeta):
+        if ".." in carpeta or not re.fullmatch(r"/(cafe|cartas)/(cola|pruebas)/[^/]+", carpeta):
+            raise ErrorDropbox(f"Ruta de carrusel no válida: {carpeta}")
+        return f"{carpeta}/_jpg"
+
+    def subir_convertida(self, carpeta, numero, datos):
+        """Sube (o reemplaza) <carpeta>/_jpg/NN.jpg y devuelve su ruta."""
+        ruta = f"{self._carpeta_jpg(carpeta)}/{int(numero):02d}.jpg"
+        resp, _, c = http("POST", "https://content.dropboxapi.com/2/files/upload", {
+            **self._cab(),
+            "Dropbox-API-Arg": json.dumps({"path": ruta, "mode": "overwrite", "mute": True}),
+            "Content-Type": "application/octet-stream",
+        }, raw=datos, timeout=300)
+        if resp != 200:
+            raise ErrorDropbox(limpio(f"Dropbox no subió {ruta}: {como_json(c).get('error_summary') or resp}"))
+        return ruta
+
+    def borrar_convertidas(self, carpeta):
+        """Borra SOLO la subcarpeta _jpg de un carrusel."""
+        try:
+            self._rpc("files/delete_v2", {"path": self._carpeta_jpg(carpeta)})
+        except ErrorDropbox as e:
+            if "not_found" not in str(e):
+                raise
 
     # --- candados: impiden que dos ejecuciones publiquen el mismo video ---
     def tomar_candado(self, ruta, contenido):

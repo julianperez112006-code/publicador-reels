@@ -36,6 +36,9 @@ jobs:
     timeout-minutes: 40   # tope de seguridad; el programa no empieza videos nuevos pasados 12 min
     steps:
       - uses: actions/checkout@v5
+      - name: Pillow (solo para las láminas de los carruseles)
+        continue-on-error: true   # si falla, los videos se publican igual
+        run: python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet --user --break-system-packages "pillow>=10,<13"
       - name: Publicar lo que ya llegó a su hora
         run: python3 publicar.py
         env:

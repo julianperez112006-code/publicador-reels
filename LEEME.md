@@ -29,6 +29,41 @@ Una hora con minutos, por ejemplo 14:30, sale en la siguiente revisión: normalm
 o antes si justo pasa el respaldo de GitHub.
 El copy puede tener hasta 2.200 caracteres (límite de Instagram).
 
+## Carruseles (Instagram y Facebook)
+En `<marca>/cola/` crea una CARPETA por publicación, con las láminas y un `texto.txt`:
+
+```
+cartas/cola/2026-12-12-mi-carrusel/
+  01.jpg
+  02.jpg
+  ...
+  09.jpg
+  texto.txt
+```
+
+```
+FECHA: 2026-12-12 15:00
+LAMINAS: 9
+Este es el texto de la publicación, con #hashtags.
+```
+
+- El número del nombre da el orden. De 2 a 10 láminas, en **JPG o PNG**, máximo 8 MB cada una.
+  Todas con la misma forma (1080×1350 va bien): Instagram las recorta según la primera.
+- Los PNG se pasan solos a JPG (calidad 90; lo transparente queda blanco) y se guardan en `_jpg`.
+  Si hay `01.jpg` y `01.png`, se usa el JPG.
+- `LAMINAS:` dice cuántas son. Hasta que estén todas, el programa espera (y avisa si pasan 3 horas
+  de la hora programada). Los demás archivos (`revision.jpg`) se ignoran.
+- En vez de `texto.txt` sirve el `caption.txt` que entrega la skill de carruseles. **Agrégale arriba la
+  línea `FECHA:`**: sin fecha no se publica. Ahí `LAMINAS:` es opcional: sin ella se publican las
+  láminas que haya, numeradas desde la 1, cuando la carpeta lleve 10 minutos sin cambios.
+- Una carpeta que lleve 3 horas sin texto (o `caption.txt` sin fecha) abre una Issue.
+- Sale en Instagram como carrusel y en Facebook como una publicación con varias fotos.
+  **No** va a TikTok ni a YouTube.
+- Si sale bien, la carpeta pasa a `publicados` (se borra a las 4:00 a.m.). Ante cualquier duda o error
+  en la carpeta, pasa a `revisar` y llega una Issue.
+- Probar sin publicar: pon la carpeta en `<marca>/pruebas/carrusel-prueba/` y ejecuta
+  Actions > "Pruebas (Buffer o carrusel)" con `que = carrusel`.
+
 ## Qué texto sale en cada red
 | Red | Texto |
 |---|---|
