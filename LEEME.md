@@ -107,6 +107,10 @@ Este es el texto de la publicación, con #hashtags.
   "Buffer falló en <red> (<marca>)". **No se reintenta**, para no publicar dos veces.
   El video queda en `publicados` hasta la limpieza: si quieres subirlo a mano, descárgalo antes.
 - Si la Issue dice "NO SE SABE si salió", mira la red antes de volver a subirlo.
+- **YouTube: máximo 2 videos por marca en 24 horas** (YouTube cuenta así, no desde medianoche).
+  Los que pasan del tope salen igual en Facebook, Instagram y TikTok, se quedan sin YouTube y
+  **no** abren Issue. Entran a YouTube los primeros en publicarse. Tampoco abre Issue si YouTube
+  dice que se llegó a su tope diario. El número se cambia en `tiktok_youtube.py` (`TOPE_YOUTUBE`).
 - Buffer acepta el envío y publica después. El programa lo comprueba unos minutos y, si hace falta,
   en las revisiones siguientes.
 - La API de Buffer no deja subir el archivo; recibe un enlace, y no pudo leer los de Dropbox.
