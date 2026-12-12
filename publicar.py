@@ -445,6 +445,20 @@ def main():
                         f"```\n{limpio(traceback.format_exc())[-1500:]}\n```",
                         prefijo_dedup=f"Error inesperado en carruseles ({clave})")
 
+    # Imágenes sueltas: de últimas entre lo de Meta.
+    for clave, cfg in MARCAS.items():
+        try:
+            import imagen  # aquí y no arriba: si ese archivo fallara, lo demás sale igual
+            imagen.procesar_marca(db, estado, guardar, clave, cfg, ahora, simulacro,
+                                  comprobar_meta, leer_txt, INICIO + MINUTOS_PARA_NUEVOS * 60)
+        except ErrorRed as e:
+            log(f"[{clave}] Sin conexión (imágenes): {e}")
+        except Exception:
+            log(f"[{clave}] Error inesperado en imágenes:\n{limpio(traceback.format_exc())}")
+            abrir_issue(f"Error inesperado en imágenes ({clave})",
+                        f"```\n{limpio(traceback.format_exc())[-1500:]}\n```",
+                        prefijo_dedup=f"Error inesperado en imágenes ({clave})")
+
     # Al final, para no retrasar ningún Facebook/Instagram mientras Buffer publica.
     if not simulacro:
         tiktok_youtube.confirmar(estado, guardar, INICIO)

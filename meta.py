@@ -92,6 +92,12 @@ def ig_publicar(cfg, token, contenedor):
         raise ErrorPublicacion(f"Instagram: {e}", False) from None
 
 
+# ---------- Imagen sola ----------
+def ig_crear_imagen(cfg, token, link, copy):
+    """Prepara una foto suelta. NO la publica: eso lo hace ig_publicar."""
+    return _llamar("POST", f"{cfg['ig_id']}/media", token, form={"image_url": link, "caption": copy})["id"]
+
+
 # ---------- Carruseles ----------
 def ig_crear_item(cfg, token, link):
     return _llamar("POST", f"{cfg['ig_id']}/media", token, form={
