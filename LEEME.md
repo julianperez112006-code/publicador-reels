@@ -64,6 +64,32 @@ Este es el texto de la publicación, con #hashtags.
 - Probar sin publicar: pon la carpeta en `<marca>/pruebas/carrusel-prueba/` y ejecuta
   Actions > "Pruebas (Buffer o carrusel)" con `que = carrusel`.
 
+## Imágenes sueltas (Instagram y Facebook)
+En `<marca>/imagenes/` deja DOS archivos con el mismo nombre:
+
+```
+cartas/imagenes/
+  promo-qr.jpg      (o .png)
+  promo-qr.txt
+```
+
+El `.txt` es igual al de los videos:
+
+```
+FECHA: 2026-12-15 12:00
+Este es el texto de la publicación, con #hashtags.
+```
+
+- Imagen en **JPG o PNG**, máximo 8 MB. Cuadrada (1080×1080) o 1080×1350 van bien.
+  El PNG se pasa solo a JPG (calidad 90; lo transparente queda blanco). Si hay JPG y PNG, se usa el JPG.
+- **Máximo 1 imagen por marca en cada revisión.** Si hay varias atrasadas, sale primero la de fecha más
+  antigua y las demás en las horas siguientes. Si una falla, cuenta como la de esa revisión.
+- Si falta la imagen, el `.txt` o la línea `FECHA:`, espera; pasadas 3 horas abre una Issue.
+- Sale como publicación normal (no como anuncio pagado). **No** va a TikTok ni a YouTube.
+- Si sale bien, pasa a `publicados` (se borra a las 4:00 a.m.: guarda el original aparte).
+  Ante cualquier duda, pasa a `revisar` y llega una Issue.
+- Probar sin publicar: el simulacro de "Publicar Reels" convierte la imagen y comprueba su enlace.
+
 ## Qué texto sale en cada red
 | Red | Texto |
 |---|---|

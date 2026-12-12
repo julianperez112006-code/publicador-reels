@@ -102,6 +102,32 @@ class Dropbox:
             if "not_found" not in str(e):
                 raise
 
+    # --- imágenes sueltas: PNG pasado a JPG, en /<marca>/imagenes/_jpg/ ---
+    def _jpg_de_imagenes(self, clave):
+        if clave not in ("cafe", "cartas"):
+            raise ErrorDropbox(f"Marca no válida: {clave}")
+        return f"/{clave}/imagenes/_jpg"
+
+    def subir_jpg_imagen(self, clave, datos):
+        """Sube (o reemplaza) /<marca>/imagenes/_jpg/convertida.jpg y devuelve su ruta."""
+        ruta = f"{self._jpg_de_imagenes(clave)}/convertida.jpg"
+        resp, _, c = http("POST", "https://content.dropboxapi.com/2/files/upload", {
+            **self._cab(),
+            "Dropbox-API-Arg": json.dumps({"path": ruta, "mode": "overwrite", "mute": True}),
+            "Content-Type": "application/octet-stream",
+        }, raw=datos, timeout=300)
+        if resp != 200:
+            raise ErrorDropbox(limpio(f"Dropbox no subió {ruta}: {como_json(c).get('error_summary') or resp}"))
+        return ruta
+
+    def borrar_jpg_imagenes(self, clave):
+        """Borra SOLO la subcarpeta _jpg de las imágenes sueltas."""
+        try:
+            self._rpc("files/delete_v2", {"path": self._jpg_de_imagenes(clave)})
+        except ErrorDropbox as e:
+            if "not_found" not in str(e):
+                raise
+
     # --- candados: impiden que dos ejecuciones publiquen el mismo video ---
     def tomar_candado(self, ruta, contenido):
         """Crea el archivo SOLO si no existe. Dropbox garantiza que solo una ejecución lo logra."""
