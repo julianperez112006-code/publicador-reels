@@ -21,6 +21,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+      - name: Pillow (para las láminas)
+        if: inputs.que == 'carrusel'
+        run: python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet --user --break-system-packages "pillow>=10,<13"
       - name: Probar un carrusel sin publicarlo
         if: inputs.que == 'carrusel'
         run: python3 prueba_carrusel.py

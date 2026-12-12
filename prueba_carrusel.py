@@ -30,8 +30,11 @@ def main():
     while True:
         ahora = datetime.now(ZONA_COLOMBIA)
         r = carrusel.evaluar(db, ruta, ahora, leer_txt)
-        if r["estado"] == "sin_texto":
-            log("Falta texto.txt: se espera.")
+        if r["estado"] in ("sin_texto", "sin_fecha"):
+            log("Falta texto.txt, o caption.txt con su línea FECHA: se espera.")
+            return 0
+        if r["estado"] == "subiendo":
+            log("La carpeta acaba de cambiar: vuelve a probar en unos minutos.")
             return 0
         if r["estado"] == "mal":
             log(f"La carpeta está mal: {r['motivo']}")
@@ -55,7 +58,7 @@ def main():
         log("Meta no está disponible.")
         return 1
 
-    enlaces = [db.enlace_temporal(e["path_lower"]) for e in r["laminas"]]
+    enlaces = carrusel.preparar_enlaces(db, ruta, r["laminas"])
     resultado = 0
 
     try:

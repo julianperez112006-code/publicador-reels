@@ -47,10 +47,16 @@ LAMINAS: 9
 Este es el texto de la publicación, con #hashtags.
 ```
 
-- El número del nombre da el orden. De 2 a 10 láminas, en **JPG**, máximo 8 MB cada una.
+- El número del nombre da el orden. De 2 a 10 láminas, en **JPG o PNG**, máximo 8 MB cada una.
   Todas con la misma forma (1080×1350 va bien): Instagram las recorta según la primera.
+- Los PNG se pasan solos a JPG (calidad 90; lo transparente queda blanco) y se guardan en `_jpg`.
+  Si hay `01.jpg` y `01.png`, se usa el JPG.
 - `LAMINAS:` dice cuántas son. Hasta que estén todas, el programa espera (y avisa si pasan 3 horas
-  de la hora programada). Los demás archivos (`revision.jpg`, `caption.txt`) se ignoran.
+  de la hora programada). Los demás archivos (`revision.jpg`) se ignoran.
+- En vez de `texto.txt` sirve el `caption.txt` que entrega la skill de carruseles. **Agrégale arriba la
+  línea `FECHA:`**: sin fecha no se publica. Ahí `LAMINAS:` es opcional: sin ella se publican las
+  láminas que haya, numeradas desde la 1, cuando la carpeta lleve 10 minutos sin cambios.
+- Una carpeta que lleve 3 horas sin texto (o `caption.txt` sin fecha) abre una Issue.
 - Sale en Instagram como carrusel y en Facebook como una publicación con varias fotos.
   **No** va a TikTok ni a YouTube.
 - Si sale bien, la carpeta pasa a `publicados` (se borra a las 4:00 a.m.). Ante cualquier duda o error
