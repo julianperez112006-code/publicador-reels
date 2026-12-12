@@ -62,7 +62,7 @@ Este es el texto de la publicación, con #hashtags.
 - Si sale bien, la carpeta pasa a `publicados` (se borra a las 4:00 a.m.). Ante cualquier duda o error
   en la carpeta, pasa a `revisar` y llega una Issue.
 - Probar sin publicar: pon la carpeta en `<marca>/pruebas/carrusel-prueba/` y ejecuta
-  Actions > "Pruebas (Buffer o carrusel)" con `que = carrusel`.
+  Actions > "Pruebas (Buffer, carrusel o imagen)" con `que = carrusel`.
 
 ## Imágenes sueltas (Instagram y Facebook)
 En `<marca>/imagenes/` deja DOS archivos con el mismo nombre:
@@ -89,6 +89,8 @@ Este es el texto de la publicación, con #hashtags.
 - Si sale bien, pasa a `publicados` (se borra a las 4:00 a.m.: guarda el original aparte).
   Ante cualquier duda, pasa a `revisar` y llega una Issue.
 - Probar sin publicar: el simulacro de "Publicar Reels" convierte la imagen y comprueba su enlace.
+  Para que además Meta la reciba (oculta, y se borra): deja `imagen-prueba.jpg` y `imagen-prueba.txt`
+  en `cartas/pruebas/` y ejecuta "Pruebas (Buffer, carrusel o imagen)" con `que = imagen`.
 
 ## Qué texto sale en cada red
 | Red | Texto |

@@ -1,11 +1,11 @@
-name: Pruebas (Buffer o carrusel)
+name: Pruebas (Buffer, carrusel o imagen)
 
-# Solo se ejecuta a mano. No publica nada. Ver PRUEBA-R2.md y LEEME.md (Carruseles).
+# Solo se ejecuta a mano. No publica nada. Ver PRUEBA-R2.md y LEEME.md (Carruseles e Imágenes sueltas).
 on:
   workflow_dispatch:
     inputs:
       que:
-        description: "buffer = borradores en Buffer; carrusel = preparar el de /cartas/pruebas sin publicarlo"
+        description: "buffer = borradores en Buffer; carrusel = preparar el de /cartas/pruebas sin publicarlo; imagen = igual con /cartas/pruebas/imagen-prueba"
         default: "buffer"
 
 concurrency:
@@ -21,8 +21,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - name: Pillow (para las láminas)
-        if: inputs.que == 'carrusel'
+      - name: Pillow (para las imágenes)
+        if: inputs.que == 'carrusel' || inputs.que == 'imagen'
         run: python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet --user --break-system-packages "pillow>=10,<13"
       - name: Probar un carrusel sin publicarlo
         if: inputs.que == 'carrusel'
@@ -35,8 +35,19 @@ jobs:
           META_TOKEN_CAFE: ${{ secrets.META_TOKEN_CAFE }}
           META_TOKEN_CARTAS: ${{ secrets.META_TOKEN_CARTAS }}
           META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+      - name: Probar una imagen suelta sin publicarla
+        if: inputs.que == 'imagen'
+        run: python3 prueba_imagen.py
+        env:
+          PYTHONUNBUFFERED: "1"
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+          META_TOKEN_CAFE: ${{ secrets.META_TOKEN_CAFE }}
+          META_TOKEN_CARTAS: ${{ secrets.META_TOKEN_CARTAS }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
       - name: Probar el enlace de R2 con borradores
-        if: inputs.que != 'carrusel'
+        if: inputs.que != 'carrusel' && inputs.que != 'imagen'
         run: python3 prueba_buffer.py
         env:
           PYTHONUNBUFFERED: "1"
